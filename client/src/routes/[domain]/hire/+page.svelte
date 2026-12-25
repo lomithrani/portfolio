@@ -49,10 +49,10 @@
 	// Rendered on the server from the journey as anyone signed out stands in it (+page.server.ts),
 	// with "Before you start": what the steps ask, what to have at hand, how long they take. The
 	// browser then loads it again with the session (the visitor's own progress), and loads it
-	// alone when the server could not. A journey that leads to a meeting nobody can book (the
-	// owner's calendar has no meeting type: `bookable`) promises nothing of it, and its steps stay
-	// read-only for visitors until it can be booked: a recruiter never writes a job, or passes the
-	// score, for a meeting that cannot follow (the owner's preview says why, and where to change it).
+	// alone when the server could not. The owner's calendar never stops a recruiter: while nobody can
+	// book (it has no meeting type: `bookable`), the steps are gone through all the same, and what the
+	// journey leads to is a proposal sent without a time, which its step's type then says
+	// (`clientStep(type, closed)`): nothing promises a meeting nobody can book.
 
 	let { data }: { data: PageData } = $props();
 
@@ -93,28 +93,27 @@
 	let loaded = $state.raw<JourneyState>({ state: 'loading' });
 	let journey = $derived(loaded.state === 'ready' ? loaded.journey : null);
 	let states = $derived(journey ? stepStates(journey) : []);
+	// Whether the owner's calendar offers a meeting type to book: the server's answer, then the
+	// browser's (the page asks at once, the booking each time it lists them). null: not known
+	let bookable = $state<boolean | null>(untrack(() => data.bookable));
+	// Nobody can book a meeting with the owner now: the page says what its last step then takes
+	let closed = $derived(bookable === false);
 	// What the page leads to (said under its title): the step the journey leads to. Until the
 	// journey is known, the one every portfolio starts with
 	let goal = $derived.by(() => {
 		const steps = journey?.steps ?? DEFAULT_WORKFLOW_STEPS;
 		const before = goalStepIndex(steps);
-		const texts = before === -1 ? undefined : clientStep(steps[before].type)?.goal;
+		const texts = before === -1 ? undefined : clientStep(steps[before].type, closed)?.goal;
 		return texts && { before, ...texts };
 	});
-	// Whether the owner's calendar offers a meeting type to book: the server's answer, then the
-	// browser's (the page asks at once, the booking each time it lists them). null: not known
-	let bookable = $state<boolean | null>(untrack(() => data.bookable));
-	// The journey leads to a meeting nobody can book now: nothing promises it (the intro says the
-	// owner takes no meeting requests online, the description names no step, no "Before you start"),
-	// and a visitor cannot go through the steps before it
-	let closed = $derived(bookable === false && goal?.booking === true);
 	// The page's description: what the journey asks, and about how long it takes
 	let description = $derived(
 		journeyDescription(
 			ownerName,
 			journey?.steps,
-			journeyEffort(journey?.steps.map((step) => clientStep(step.type)?.effort) ?? []).minutes,
-			{ closed }
+			journeyEffort(journey?.steps.map((step) => clientStep(step.type, closed)?.effort) ?? [])
+				.minutes,
+			(step) => clientStep(step.type, closed)?.name
 		)
 	);
 	// The visitor (a recruiter) and the owner are both interested in one of the visitor's jobs
@@ -127,7 +126,7 @@
 	);
 	// A journey that is only the step it leads to shows that step alone, without the list
 	let bare = $derived(
-		journey && isBareJourney(journey) ? clientStep(journey.steps[0].type) : undefined
+		journey && isBareJourney(journey) ? clientStep(journey.steps[0].type, closed) : undefined
 	);
 	/** The step shown unfolded */
 	let expanded = $state(0);
@@ -343,15 +342,18 @@
 		}
 	}
 
-	/** A step succeeded without a submit: the next one opens, without loading the journey again */
-	function onStepSucceeded(stepId: string) {
+	/**
+	 * A step succeeded without a submit, and now says `view`: the next one opens, without loading the
+	 * journey again
+	 */
+	function onStepSucceeded(stepId: string, view: object) {
 		if (loaded.state !== 'ready' || !journey || journey.own) return;
 		loaded = {
 			...loaded,
 			journey: {
 				...journey,
 				steps: journey.steps.map((step) =>
-					step.id === stepId ? { ...step, status: 'succeeded' as const } : step
+					step.id === stepId ? { ...step, status: 'succeeded' as const, view } : step
 				)
 			}
 		};
@@ -369,8 +371,8 @@
 		await focusStep(expanded);
 	}
 
-	async function onStepLocked(reason: 'signed-out' | 'locked') {
-		if (reason === 'signed-out' && user) {
+	async function onStepLocked(reason: 'signed-out' | 'expired' | 'locked') {
+		if (reason === 'expired' || (reason === 'signed-out' && user)) {
 			// Reloaded below: the account change must not start a second load
 			journeyViewer = '';
 			clearAuthentication();
@@ -409,7 +411,8 @@
 		submit={(input) => submitStep(step.id, input)}
 		reload={() => void reloadJourney()}
 		locked={onStepLocked}
-		succeeded={() => onStepSucceeded(step.id)}
+		succeeded={(view) => onStepSucceeded(step.id, view)}
+		{provisional}
 		{bookable}
 		schedulesFound={(count) => (bookable = count > 0)}
 	/>
@@ -438,9 +441,13 @@
 						>{/snippet}
 				</Rich>
 			</p>
-			{#if closed}
+			{#if closed && goal?.booking}
 				<p data-calendar-closed>
-					<Rich text={goal && goal.before > 0 ? m.calendarClosed.steps : m.calendarClosed.alone}>
+					<Rich text={goal.before > 0 ? m.calendarClosed.steps : m.calendarClosed.alone}>
+						{#snippet received(text)}<a
+								class="underline underline-offset-2"
+								href={resolve('/(app)/opportunities/received')}>{text}</a
+							>{/snippet}
 						{#snippet calendar(text)}<a
 								class="underline underline-offset-2"
 								href={resolve('/[domain]/admin?tab=appointments', { domain: data.domainName })}
@@ -472,7 +479,7 @@
 			{m.title(ownerName)}
 		</h1>
 		{#if journey}
-			<p class="opacity-75">{journeyIntro(ownerName, goal, { closed })}</p>
+			<p class="opacity-75">{journeyIntro(ownerName, goal)}</p>
 		{/if}
 	</section>
 
@@ -496,28 +503,27 @@
 		{#if journey.own}{@render ownerNote()}{/if}
 		{#if loaded.state === 'ready' && loaded.failure}{@render failure(loaded.failure)}{/if}
 		<section class="card p-6">
-			<p class="opacity-75">{datesMessages.bookingUnavailable}</p>
+			<p class="opacity-75">{datesMessages.nothingToDo}</p>
 		</section>
 	{:else if journey}
 		{#if journey.own}{@render ownerNote()}{/if}
 		{#if loaded.state === 'ready' && loaded.failure}{@render failure(loaded.failure)}{/if}
 		<!-- The recruiter of a mutual interest: the job it holds and what is left, in place of what to
-		     prepare (they came through matching). Nothing to prepare for a meeting nobody can book:
-		     the intro says so -->
+		     prepare (they came through matching) -->
 		{#if match}
 			{#key match._id}
 				<MatchBanner
 					{match}
 					{journey}
 					{ownerName}
-					booking={goal?.booking === true && !closed}
+					{closed}
 					onEnded={onMatchEnded}
 					onSignedOut={() => void onStepLocked('signed-out')}
 					onTermsAccepted={() => void loadJourney()}
 				/>
 			{/key}
-		{:else if !closed}
-			<BeforeYouStart {journey} {ownerName} />
+		{:else}
+			<BeforeYouStart {journey} {ownerName} {closed} />
 		{/if}
 		<!-- What the server rendered is the whole page without JavaScript: it says what each step
 		     asks, but going through them needs the browser. Its own bottom margin: a <noscript> is
@@ -533,17 +539,16 @@
 		<ol class="space-y-4" aria-label={m.journey}>
 			{#each journey.steps as step, index (step.id)}
 				{@const state = states[index]}
-				{@const entry = clientStep(step.type)}
-				{@const name = stepName(step, entry?.title?.(step))}
-				{@const live =
-					!provisional && !(closed && !journey.own) && isLive(journey.own === true, step, state)}
+				{@const entry = clientStep(step.type, closed)}
+				{@const name = stepName(step, entry?.title?.(step) ?? entry?.name)}
+				{@const live = !provisional && isLive(journey.own === true, step, state)}
 				{@const unfolded = expanded === index && live}
 				<li
 					class={[
 						'card border p-4 sm:p-6 space-y-4',
 						unfolded ? 'border-primary-500/60' : 'border-surface-200-800'
 					]}
-					aria-current={!journey.own && !closed && (state === 'open' || state === 'failed')
+					aria-current={!journey.own && (state === 'open' || state === 'failed')
 						? 'step'
 						: undefined}
 				>

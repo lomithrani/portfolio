@@ -56,18 +56,18 @@ export const m = defineMessages({
 		fr: 'Voici votre page recruteurs, telle que les recruteurs la voient. Ses étapes ne vous arrêtent jamais. <admin>Modifier les étapes</admin>'
 	},
 	/**
-	 * The owner's preview, while their calendar offers no meeting type to book (`closed`): why
-	 * their page says they take no meeting requests online, and where to change it. `steps`: there
-	 * are steps before the meeting, which wait too (read-only for recruiters until then)
+	 * The owner's preview, while their calendar offers no meeting type to book (`closed`): what
+	 * recruiters do then, where the owner reads it (`<received>`) and where the calendar is opened
+	 * (`<calendar>`). `steps`: there are steps before the last one
 	 */
 	calendarClosed: {
 		alone: {
-			en: 'Recruiters cannot book until your calendar is open. <calendar>Open my calendar settings</calendar>',
-			fr: "Les recruteurs ne peuvent pas réserver tant que votre agenda n'est pas ouvert. <calendar>Ouvrir mes réglages d'agenda</calendar>"
+			en: 'Recruiters send you their proposal: you read it on your page <received>Proposals received</received>. To let them book a time too, <calendar>open your calendar</calendar>.',
+			fr: "Les recruteurs vous envoient leur proposition : vous la lisez sur votre page <received>Propositions reçues</received>. Pour qu'ils puissent aussi réserver un créneau, <calendar>ouvrez votre agenda</calendar>."
 		},
 		steps: {
-			en: 'Recruiters cannot go through your steps nor book until your calendar is open. <calendar>Open my calendar settings</calendar>',
-			fr: "Les recruteurs ne peuvent ni suivre vos étapes ni réserver tant que votre agenda n'est pas ouvert. <calendar>Ouvrir mes réglages d'agenda</calendar>"
+			en: 'Recruiters go through your steps, then send you their proposal: you read it on your page <received>Proposals received</received>. To let them book a time too, <calendar>open your calendar</calendar>.',
+			fr: "Les recruteurs suivent vos étapes, puis vous envoient leur proposition : vous la lisez sur votre page <received>Propositions reçues</received>. Pour qu'ils puissent aussi réserver un créneau, <calendar>ouvrez votre agenda</calendar>."
 		}
 	},
 	/** The owner's preview: their Share tab (reply and LinkedIn texts), under "Copy your link" */

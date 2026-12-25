@@ -340,3 +340,6 @@ export type {
 } from './matching';
 export { matchingMessages } from './matching.messages';
 export { ROBOTS_NOINDEX } from './robots';
+export { ROLE_PROPOSAL_LIMITS, parseRoleProposal, roleProposalExpiry } from './roleProposal';
+export type { RoleProposalField, RoleProposalInput, RoleProposalResult } from './roleProposal';
+export { roleProposalMessages } from './roleProposal.messages';

@@ -17,8 +17,8 @@ export const m = defineMessages({
 	needs: { en: 'What you need', fr: "Ce qu'il vous faut" },
 	/** No step needs anything at hand, nor a sign-in (a meeting alone is booked signed out) */
 	nothingNeeded: {
-		en: 'Nothing to prepare, and no account needed.',
-		fr: 'Rien à préparer, et aucun compte nécessaire.'
+		en: 'Nothing to prepare, and no account needed to book.',
+		fr: 'Rien à préparer, et aucun compte nécessaire pour réserver.'
 	},
 	next: { en: 'What happens next', fr: 'Ensuite' }
 });

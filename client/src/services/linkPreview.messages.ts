@@ -27,11 +27,11 @@ export const m = defineMessages({
 		}
 	},
 	/**
-	 * A portfolio's page for recruiters (/hire), whatever its journey: the default one is a meeting
-	 * alone, open to anyone, signed out too; an owner's can ask for a note to be read, a job, a score
-	 * first. So no step is named or counted, and nothing is said that a journey may not ask (a
-	 * sign-in, a job, a score): only that its steps, one or several, open one after the other
-	 * (openWorkflowSteps). Neutral too: anyone sees the picture where the link is posted (a LinkedIn
+	 * A portfolio's page for recruiters (/hire), whatever its journey: the default one is its last step
+	 * alone, a meeting anyone can book, signed out too, or a proposal without a time, for which one
+	 * signs in; an owner's can ask for a note to be read, a job, a score first. So no step is named or
+	 * counted, and nothing is said that a journey may not ask (a sign-in, a job, a score): only that
+	 * its steps, one or several, open one after the other (openWorkflowSteps). Neutral too: anyone sees the picture where the link is posted (a LinkedIn
 	 * feed, a chat), and having a portfolio says nothing about looking for a job, so it never calls
 	 * the owner a candidate
 	 */

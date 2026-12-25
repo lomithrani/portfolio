@@ -18,6 +18,11 @@ export interface EarlierStep {
   type: string;
   /** As that step's type wrote it: read it with that type's own helpers */
   data: unknown;
+  /**
+   * What that step's `evaluate` told the visitor, on a submit only: the engine asked it to check that
+   * the step submitted is open (the meeting step sends the job's score without scoring it again)
+   */
+  view?: unknown;
 }
 
 export interface StepContext<Config, Data> {
@@ -71,6 +76,13 @@ export interface ServerStep<Config extends object = object, Data = unknown, View
    */
   describe?(ctx: StepContext<Config, Data> & { webOrigin?: string }): Promise<string[]> | string[];
 }
+
+/**
+ * Not a message: the client tells this 409 from its text (/journey changed/ in submitFailure of
+ * client/src/services/workflow.ts) and says it in its own words: it stays in English (protocol.ts).
+ * Here for the steps that answer it too (services/workflows.ts loads them)
+ */
+export const JOURNEY_CHANGED = 'This hiring journey changed: reload the page';
 
 /** `input` as an object whose fields a step can read; undefined for anything else */
 export const inputFields = (input: unknown): Record<string, unknown> | undefined =>

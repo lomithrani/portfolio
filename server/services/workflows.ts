@@ -22,6 +22,7 @@ import type { MutualInterest } from './mutualInterests';
 import { serverStep } from './workflowSteps';
 import type { ServerStep, StepContext } from './workflowSteps';
 import { jobStep, mutualInterestLines } from './workflowSteps/job';
+import { JOURNEY_CHANGED } from './workflowSteps/types';
 import { DOMAIN_NOT_FOUND } from '../protocol';
 import { m } from './workflows.messages';
 
@@ -333,7 +334,7 @@ export async function journeyFor(ownerId: string, visitorId: string | undefined)
 // client/src/services/workflow.ts: /earlier steps/, /journey changed/) and says them in its own
 // words, in the visitor's language. They stay in English (see protocol.ts)
 export const EARLIER_STEPS_FIRST = 'Complete the earlier steps of the hiring journey first';
-export const JOURNEY_CHANGED = 'This hiring journey changed: reload the page';
+export { JOURNEY_CHANGED };
 
 /**
  * Where the caller stands on the steps before `index`, and which of the
@@ -380,6 +381,11 @@ export interface OpenStep {
    * the request came from, when it is an allowed CORS origin
    */
   invitationLines(webOrigin?: string): Promise<string[]>;
+  /**
+   * The step as its type reads it for the signed-in visitor, for what the route records on it
+   * (recordStepData); undefined for the owner and signed out, who have no progress
+   */
+  context?: StepContext<object, unknown>;
 }
 
 /**
@@ -403,6 +409,7 @@ export async function openStepOfType(
   if (index === undefined) throw lockedError(journey);
   return {
     stepId: journey.steps[index].id,
+    ...(journey.visitor ? { context: stepContext(journey, journey.visitor, journey.steps[index]) } : {}),
     invitationLines: async (webOrigin) => {
       const { visitor } = journey;
       const lines: string[] = [];
@@ -447,11 +454,15 @@ export async function submitStep(
   const journey = await loadJourney(ownerId, visitorId);
   const index = stepIndex(journey, stepId);
   const { visitor } = journey;
-  if (!visitor || !(await access(journey, index)).open[index]) throw lockedError(journey);
+  const { before, open } = await access(journey, index);
+  if (!visitor || !open[index]) throw lockedError(journey);
   const step = journey.steps[index];
   const submit = stepBehaviour(step.type)?.submit;
   if (!submit) throw new ConflictError(STEP_NOT_SUBMITTABLE);
-  const data = await submit({ ...stepContext(journey, visitor, step), input });
+  const context = stepContext(journey, visitor, step);
+  // With what the steps before just told the visitor (the job's score), never computed twice
+  const earlier = context.earlier.map((entry, position) => ({ ...entry, view: before[position]?.view }));
+  const data = await submit({ ...context, earlier, input });
   // Unique (owner, visitor): MongoDB retries the upsert itself when two first submits race
   await WorkflowInstance.updateOne(
     { owner: ownerId, visitor },
@@ -485,22 +496,44 @@ export async function seedVisitorProgress(
   );
 }
 
+/** Tries to record something on a step that a submit changes meanwhile (one press of a button each) */
+const RECORD_ATTEMPTS = 5;
+
 /**
  * Stores what a step recorded outside the submit route (the meeting step: a
  * booking), for a signed-in visitor who is already going through the owner's
  * journey (who completed a step before it). Nothing for anyone else: an open
- * booking page keeps no trace of its visitors
+ * booking page keeps no trace of its visitors. `fields` are added to what the
+ * step stored, which it keeps; a function gets that (undefined for nothing) and
+ * is asked again when the step was submitted in between (a proposal sent while
+ * Google was asked to book)
  */
 export async function recordStepData(
   ownerId: Id,
   visitorId: string | undefined,
   stepId: string,
-  data: unknown
+  fields: object | ((data: unknown) => object)
 ): Promise<void> {
   const visitor = knownVisitor(visitorId);
   if (!visitor || visitor === String(ownerId)) return;
-  await WorkflowInstance.updateOne(
-    { owner: ownerId, visitor },
-    { $set: { [progressPath(stepId)]: { data, updatedAt: new Date() } } }
-  );
+  const path = progressPath(stepId);
+  const progress = { owner: ownerId, visitor };
+  for (let attempt = 0; attempt < RECORD_ATTEMPTS; attempt++) {
+    const instance = await WorkflowInstance.findOne(progress, { steps: 1 }).lean();
+    if (!instance) return;
+    // Its own entry only: a step id is never looked up on an object's prototype
+    const stored = Object.entries(instance.steps ?? {}).find(([id]) => id === stepId)?.[1];
+    const added = typeof fields === 'function' ? fields(stored?.data) : fields;
+    const { matchedCount } = await WorkflowInstance.updateOne(
+      { ...progress, [`${path}.updatedAt`]: stored?.updatedAt ?? null },
+      {
+        $set: {
+          ...Object.fromEntries(Object.entries(added).map(([field, value]) => [`${path}.data.${field}`, value])),
+          [`${path}.updatedAt`]: new Date()
+        }
+      }
+    );
+    if (matchedCount > 0) return;
+  }
+  throw new Error('The step kept changing while something was recorded on it');
 }

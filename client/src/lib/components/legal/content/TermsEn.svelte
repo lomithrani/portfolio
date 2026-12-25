@@ -6,7 +6,7 @@ its licence, prohibited content (discriminatory job descriptions, minors), recru
 opening the recruiter space; real positions, the pay actually offered, no maximum age, the right to
 act for the employer; the activity is placement, L5321-1: the site puts people in touch, takes no
 part in hiring and scores only job descriptions, against a candidate's own criteria), imports,
-meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law.
+meetings and proposals, moderation (DSA arts 14, 16, 17), termination, liability, changes, law.
 -->
 <script module lang="ts">
 	import type { LegalSection } from '../legalDocuments.ts';
@@ -20,7 +20,7 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 		{ id: 'prohibited', title: 'What is not allowed' },
 		{ id: 'recruiters', title: 'Job descriptions and recruiters' },
 		{ id: 'imports', title: 'Résumé and job description imports' },
-		{ id: 'meetings', title: 'Hiring journeys and meetings' },
+		{ id: 'meetings', title: 'Hiring journeys, meetings and proposals' },
 		{ id: 'moderation', title: 'Reports and moderation' },
 		{ id: 'termination', title: 'Deleting your account, suspension' },
 		{ id: 'liability', title: 'Liability' },
@@ -48,7 +48,8 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 	These terms of use set the rules between you and the publisher of {SITE_NAME} (see the
 	<LegalDocLink doc="notice" {lang}>legal notice</LegalDocLink>) when you use the site. You accept
 	them by ticking the confirmation box when the site asks for it (when you sign up from the home
-	page, claim a portfolio or open the recruiter space), and by using an account. This is version
+	page, claim a portfolio, open the recruiter space or send a proposal), and by using an account.
+	This is version
 	{LEGAL_VERSION}, in force since {legalLastUpdated(lang)}. How we process personal data is
 	explained in the <LegalDocLink doc="privacy" {lang}>privacy policy</LegalDocLink>.
 </p>
@@ -59,7 +60,8 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 	<li>
 		be at least <strong>{MINIMUM_AGE} years old</strong> and have reached the
 		<strong>minimum legal working age in your country</strong>, which you confirm when the site asks
-		for it (when you sign up from the home page, claim a portfolio or open the recruiter space);
+		for it (when you sign up from the home page, claim a portfolio, open the recruiter space or send
+		a proposal);
 	</li>
 	<li>have a Google account, which you use to sign in;</li>
 	<li>if you write job descriptions for an organisation, be allowed to act on its behalf.</li>
@@ -74,9 +76,9 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 <p>
 	{SITE_NAME} lets candidates publish a portfolio of their experiences and projects at their own address,
 	with a timeline and skill filters, and set a hiring journey that recruiters follow before booking a
-	meeting with them. Recruiters write job descriptions and share one with a candidate by picking it on
-	that candidate's page for recruiters, where the candidate's journey can score it against the job they
-	are looking for. The site does not publish job descriptions.
+	meeting with them or sending them a proposal. Recruiters write job descriptions and share one with a
+	candidate by picking it on that candidate's page for recruiters, where the candidate's journey can score
+	it against the job they are looking for. The site does not publish job descriptions.
 </p>
 <p>
 	<strong>Candidates never pay</strong> for the service: French law forbids asking people looking
@@ -111,11 +113,12 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 <h3 id="content">Your content</h3>
 <p>
 	You keep all your rights to what you put on the site: portfolio, experiences and projects, journey
-	notes, job descriptions. You grant the publisher a free, non-exclusive, worldwide licence to host,
-	store, reproduce and display this content on the site, and to show it to the people it is meant
-	for (a portfolio to anyone who has its address, a job description to the candidates whose hiring
-	journey it is picked in), for as long as it is online. The licence ends when you delete the
-	content or your account.
+	notes, job descriptions, proposals. You grant the publisher a free, non-exclusive, worldwide
+	licence to host, store, reproduce and display this content on the site, and to show it to the
+	people it is meant for (a portfolio to anyone who has its address, a job description to the
+	candidates whose hiring journey it is picked in, a proposal and the job description sent with it
+	to the portfolio owner it is sent to), for as long as it is online. The licence ends when you
+	delete the content or your account.
 </p>
 <p>You are responsible for your content. In particular, you confirm that:</p>
 <ul>
@@ -164,7 +167,10 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 		people under 18;
 	</li>
 	<li>write or share fake job offers, scams, or ask candidates for money;</li>
-	<li>send spam, unsolicited advertising, or book meetings you do not intend to attend;</li>
+	<li>
+		send spam or unsolicited advertising, in a proposal or otherwise, or book meetings you do not
+		intend to attend;
+	</li>
 	<li>
 		collect portfolios or job descriptions by automated means (scraping), other than search engines
 		that keep to the site's rules (it asks them not to list portfolios) and the preview of a shared
@@ -233,18 +239,27 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 	and we may suspend the feature, for example to prevent abuse.
 </p>
 
-<h3 id="meetings">Hiring journeys and meetings</h3>
+<h3 id="meetings">Hiring journeys, meetings and proposals</h3>
 <p>
 	A portfolio owner who offers meetings connects their Google Calendar. When a visitor books, their
 	name, email address and note go into the owner's calendar invitation. Owners must use this
 	information only to organise the meeting and the hiring process that follows, in line with data
 	protection law. Visitors book only meetings they intend to attend, and cancel them otherwise.
 </p>
+<p>
+	A signed-in visitor can also send the owner a proposal without booking a time, whether or not the
+	owner offers meetings. The owner reads, on the site, the name and message the visitor entered, the
+	job description they chose, if any, with its score when the journey scores it, and the email
+	address of the visitor's account. Owners must use this information only to consider the proposal,
+	answer the visitor and organise the hiring process that follows, in line with data protection law.
+	We do not guarantee that a proposal is read or answered. A proposal is a first contact: it is not
+	an employment contract, and commits neither side to one.
+</p>
 
 <h3 id="moderation">Reports and moderation</h3>
 <p>
-	We do not check content before it is published, and no automated tool moderates it. Anyone can
-	report content they believe is illegal or against these terms, as described in the
+	We do not check content before it is published or sent, and no automated tool moderates it. Anyone
+	can report content they believe is illegal or against these terms, as described in the
 	<LegalDocLink doc="notice" {lang} hash="report">legal notice</LegalDocLink>. A person examines
 	each report.
 </p>
@@ -292,8 +307,8 @@ meetings, moderation (DSA arts 14, 16, 17), termination, liability, changes, law
 <p>
 	When we change these terms materially, we update their date and version, tell you on the site or
 	by email before the change applies, and ask you to accept the new version when you next sign up or
-	claim a portfolio, before you use the recruiter space again, or from your account page. If you do
-	not accept it, you can stop using the site and delete your account.
+	claim a portfolio, before you use the recruiter space again or send a proposal, or from your
+	account page. If you do not accept it, you can stop using the site and delete your account.
 </p>
 
 <h3 id="law">Governing law and disputes</h3>

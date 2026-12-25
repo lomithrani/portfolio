@@ -32,6 +32,10 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
   browser once the posting is saved or the recruiter discards it (`onImportDiscarded`).
 - `duplicate` (add mode): starts from a copy of that posting, as a draft (Duplicate), its draft
   kept under a key of its own (`jobDraft:<userId>:copy:<jobId>`).
+- `startStatus` (add mode): the status the new posting starts with, whatever it starts from (open,
+  from a candidate's page for recruiters: only an open job can be shared there); a draft without it.
+  A restored draft whose status the recruiter never chose starts with it too, so the draft says
+  whether they did (`statusChosen`).
 - `matchingDefault` and `matchingOffered` (add mode, matching: Path 2): for a job created open, the
   choice of proposing it to the candidates whose criteria it meets (POST /jobs's `matching`, not
   part of the posting), ticked or not to start with, kept with the draft once changed (with the
@@ -169,6 +173,7 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 		job = null,
 		imported = null,
 		duplicate = null,
+		startStatus,
 		cancelHref,
 		recruiterHref,
 		duplicateHref,
@@ -198,6 +203,8 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 		imported?: ImportedJobDraft | null;
 		/** Add mode: the posting to start from a copy of, as a new draft (Duplicate) */
 		duplicate?: (JobPostingLike & { _id: string; publishedAt?: Date | string | null }) | null;
+		/** Add mode: the status the new posting starts with; undefined: a draft */
+		startStatus?: JobStatus;
 		/** Where Cancel goes (the posting, or the recruiter space) */
 		cancelHref: string;
 		/** The recruiter space, where an account without one creates it */
@@ -259,6 +266,7 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 			imported: initialImport?.draft,
 			duplicate: initialDuplicate,
 			locked,
+			status: untrack(() => startStatus),
 			matching: initialMatching
 		},
 		() => loadJobDraft(storageKey)
@@ -303,6 +311,9 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 				: { key: officeKey(picked), place: { found: 'street', label: suggestion.label } };
 		officeAsked = picked;
 	}
+	// Whether the recruiter chose the status, kept with a new posting's draft: one they did not is
+	// the one the editor starts with (startStatus), wherever the draft comes back
+	let statusChosen = $state(start.statusChosen);
 	// Text typed in the lists (skills…) and not added yet: a change too (ListInput's bind:text)
 	let pendingText: PendingListText = $state(start.pending);
 	// Whether a job created open is proposed to candidates (matching), and whether the choice shows
@@ -363,6 +374,7 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 		const snapshot = $state.snapshot(form) as JobForm;
 		const pending = $state.snapshot(pendingText);
 		const held = heldTerms;
+		const chosenStatus = mode === 'add' ? { statusChosen } : {};
 		// A new posting's choice of matching goes with its draft once the recruiter changed it, with
 		// the default it was changed from (a job written from a candidate's page starts unticked)
 		const choice =
@@ -383,6 +395,7 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 				form: snapshot,
 				basis: basisToStore,
 				...(hasPendingText(pending) ? { pending } : {}),
+				...chosenStatus,
 				...choice
 			});
 		} else {
@@ -763,6 +776,7 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 	function startOver() {
 		form = structuredClone(start.baseline);
 		heldTerms = null;
+		statusChosen = false;
 		proposed = initialMatching ?? false;
 		// The office is the starting one again: its note is looked up for it
 		officeAsked = office();
@@ -1235,7 +1249,12 @@ ends: `onSaved` is told (`left`), and a failure is a toast (the changes stay in 
 				<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
 					<Field field="status" label={labels.status} hint={JOB_STATUS_DESCRIPTIONS[form.status]}>
 						{#snippet control(attributes)}
-							<select {...attributes} class="select" bind:value={form.status}>
+							<select
+								{...attributes}
+								class="select"
+								bind:value={form.status}
+								onchange={() => (statusChosen = true)}
+							>
 								{#each JOB_STATUSES as value (value)}
 									<option {value}>{JOB_STATUS_LABELS[value]}</option>
 								{/each}

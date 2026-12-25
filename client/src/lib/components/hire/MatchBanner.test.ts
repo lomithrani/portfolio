@@ -62,13 +62,13 @@ const gate = (note: 'pending' | 'succeeded'): Journey => ({
 	match: MATCH
 });
 
-const banner = (props: { match?: JourneyMatch; journey?: Journey; booking?: boolean } = {}) =>
+const banner = (props: { match?: JourneyMatch; journey?: Journey; closed?: boolean } = {}) =>
 	render(MatchBanner, {
 		props: {
 			match: props.match ?? MATCH,
 			journey: props.journey ?? gate('pending'),
 			ownerName: 'Louis',
-			booking: props.booking ?? true,
+			closed: props.closed ?? false,
 			onEnded: () => {},
 			onSignedOut: () => {},
 			onTermsAccepted: () => {}
@@ -89,7 +89,7 @@ const waiting = (jobStatus: 'open' | 'on_hold', note: 'pending' | 'succeeded' = 
 
 /** What the meeting's goal says happens once it is booked ("Before you start" says it too) */
 const AFTER_BOOKING =
-	"Once you book, you receive a calendar invitation by email, and the meeting goes into Louis's calendar: only then do they get your name and email address.";
+	"Once you book, you receive a calendar invitation by email, and the meeting goes into Louis's calendar. If you send your proposal instead, Louis reads it on Portfolio. Only then do they get your name and email address.";
 
 /** What the banner says but that invitation: never a bare "match", never an email of Portfolio's */
 const textWithoutInvitation = (text: string) => text.replace(AFTER_BOOKING, '');
@@ -105,7 +105,7 @@ describe('MatchBanner', () => {
 		expect(text).toContain(
 			'This page holds that job for you: you cannot share another here while your mutual interest lasts.'
 		);
-		expect(text).toContain('Still to do before the meeting: read a note (“Before you book”).');
+		expect(text).toContain('Still to do first: read a note (“Before you book”).');
 		// What happens once the meeting is booked, as "Before you start" says it: only then does the
 		// owner get the recruiter's name and email address
 		expect(text).toContain(AFTER_BOOKING);
@@ -120,20 +120,20 @@ describe('MatchBanner', () => {
 
 	it('says nothing of what follows the booking once the meeting is booked, nor of one nobody can book', () => {
 		const booked = gate('succeeded');
-		booked.steps[3] = { ...booked.steps[3], status: 'succeeded' };
+		booked.steps[3] = { ...booked.steps[3], status: 'succeeded', view: { booked: true } };
 		expect(readable(banner({ journey: booked }))).not.toContain('Once you book');
-		expect(readable(banner({ booking: false }))).not.toContain('Once you book');
+		expect(readable(banner({ closed: true }))).not.toContain('Once you book');
 	});
 
 	it('never says the page holds the job while its step does not hold it, but what brings it back', () => {
 		// Open, but the terms in force not accepted: the note before it still to do
 		const terms = readable(banner({ journey: waiting('open', 'pending') }));
 		expect(terms).not.toContain('This page holds that job for you');
-		expect(terms).not.toContain('The meeting invitation names that job.');
+		expect(terms).not.toContain('names that job.');
 		expect(terms).toContain(
 			'Accept the terms of use in force: this page holds your job again once you do, and takes no other job meanwhile.'
 		);
-		expect(terms).toContain('Still to do before the meeting: read a note (“Before you book”).');
+		expect(terms).toContain('Still to do first: read a note (“Before you book”).');
 		// On hold: open it again
 		const onHold = readable(banner({ journey: waiting('on_hold') }));
 		expect(onHold).not.toContain('This page holds that job for you');
@@ -152,25 +152,25 @@ describe('MatchBanner', () => {
 
 	it('says that nothing else is asked once only the meeting is left', () => {
 		expect(readable(banner({ journey: gate('succeeded') }))).toContain(
-			'Nothing else is asked of you: pick a time slot below.'
+			'Nothing else is asked of you: pick a time slot below, or send your proposal without one.'
 		);
 	});
 
 	it('promises no meeting nobody can book', () => {
-		const text = readable(banner({ booking: false }));
-		expect(text).not.toContain('Still to do before the meeting');
-		expect(text).not.toContain('time slot');
+		const text = readable(banner({ closed: true, journey: gate('succeeded') }));
+		expect(text).toContain('Nothing else is asked of you: send your proposal below.');
+		expect(text).toContain('Once you send it, Louis reads your proposal on Portfolio');
+		expect(text).not.toMatch(/time slot|calendar/);
 	});
 
-	it('says the invitation names the job on a journey without a job step', () => {
+	it('says what names the job on a journey without a job step', () => {
 		const journey: Journey = {
 			steps: [{ id: 'meeting', type: 'meeting', status: 'pending' }],
 			match: MATCH
 		};
 		const text = readable(banner({ journey }));
-		expect(text).toContain('The meeting invitation names that job.');
+		expect(text).toContain('The meeting invitation, or your proposal, names that job.');
 		expect(text).not.toContain('This page holds that job');
-		expect(readable(banner({ journey, booking: false }))).not.toContain('invitation');
 	});
 
 	it('says it in French', () => {
@@ -203,6 +203,7 @@ describe('the frozen score of the job match step', () => {
 				reload: () => {},
 				locked: () => {},
 				succeeded: () => {},
+				provisional: false,
 				bookable: true,
 				schedulesFound: () => {}
 			}
@@ -267,6 +268,7 @@ describe('the job step holding the job of a mutual interest', () => {
 					reload: () => {},
 					locked: () => {},
 					succeeded: () => {},
+					provisional: false,
 					bookable: true,
 					schedulesFound: () => {}
 				}

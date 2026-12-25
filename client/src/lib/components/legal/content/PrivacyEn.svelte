@@ -30,7 +30,7 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { MINIMUM_AGE } from 'portfolio-common';
+	import { MINIMUM_AGE, ROLE_PROPOSAL_LIMITS } from 'portfolio-common';
 	import ContactEmail from '../ContactEmail.svelte';
 	import LegalDocLink from '../LegalDocLink.svelte';
 	import PublisherDetails from '../PublisherDetails.svelte';
@@ -69,6 +69,11 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 			What you put in your portfolio is public: anyone with its address can read it, which is the
 			point of the site. We ask search engines not to list it. Do not publish what you want to keep
 			private.
+		</li>
+		<li>
+			If you send a proposal from a page for recruiters, we store your name, your message and the
+			job description sent with it, for {ROLE_PROPOSAL_LIMITS.retentionMonths} months at most. The owner
+			of that page reads them, with the email address of your account.
 		</li>
 		<li>
 			If you import a résumé, the PDF is sent to Anthropic (USA) to draft your experiences. We do
@@ -208,32 +213,49 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	description is scored in a hiring journey with a commute criterion.
 </p>
 
-<h4 id="data-journey">Hiring journey and meetings</h4>
+<h4 id="data-journey">Hiring journey, meetings and proposals</h4>
 <p>
-	A portfolio owner can ask visitors to go through steps before booking a meeting (read a note,
-	choose one of their job descriptions, then book). For a signed-in visitor, we store the progress
-	in each journey: which steps are done and when, the job description chosen, and when a meeting was
-	booked. The job description chosen is kept as it was when the recruiter shared it: that version is
-	what the portfolio owner reads and, when their journey scores job descriptions, what is scored. A
-	later edit of the job description changes neither until the recruiter shares it again in that
-	journey. It is kept with the progress (see
+	A portfolio owner can ask visitors to go through steps before they book a meeting or send a
+	proposal (read a note, choose one of their job descriptions, then book or send). For a signed-in
+	visitor, we store the progress in each journey: which steps are done and when, the job description
+	chosen, and when a meeting was booked or a proposal sent, and about which job description. The job
+	description chosen is kept as it was when the recruiter shared it: that version is what the
+	portfolio owner reads and, when their journey scores job descriptions, what is scored. A later
+	edit of the job description changes neither until the recruiter shares it again in that journey.
+	It is kept with the progress (see
 	<a class="link-text" href="#retention">how long we keep it</a>).
 </p>
 <p>
 	To book a meeting you enter your <strong>name</strong>, your <strong>email address</strong> and, if
-	you wish, a note. They are not stored in our database: they are sent to the portfolio owner's Google
-	Calendar, which creates the event with you as a guest and emails you the invitation. The portfolio owner
-	is a guest too, with the email address of their account, so that they receive the invitation as well:
-	each of you sees the other's address in it. The invitation also contains the details of the earlier
-	steps (for example the title, company and link of the job description you chose). That link opens a
-	private page of this site: only the recruiter and the portfolio owners on whose journey the recruiter
-	chose that job description can open it, signed in (each owner reads there the version shared in their
-	journey), each owner only while it is the job description the recruiter last chose in their journey
-	and it is not a draft; anyone else the invitation reaches reads that it is not shared with them. We
-	keep only a reservation of the time slot (the time, the calendar, the event identifier, its Google Meet
-	link and a hash of your email address keyed with a secret) and, when you book signed in, your account,
-	so that the meeting is listed under your upcoming meetings in your recruiter space with its link to
-	join. It is deleted automatically when the slot ends or the meeting is cancelled.
+	you wish, a note. For a booking, they are not stored in our database: they are sent to the portfolio
+	owner's Google Calendar, which creates the event with you as a guest and emails you the invitation.
+	The portfolio owner is a guest too, with the email address of their account, so that they receive the
+	invitation as well: each of you sees the other's address in it. The invitation also contains the details
+	of the earlier steps (for example the title, company and link of the job description you chose). That
+	link opens a private page of this site: only the recruiter and the portfolio owners on whose journey
+	the recruiter chose that job description can open it, signed in (each owner reads there the version
+	shared with them), each owner only while it is the job description the recruiter last chose in their
+	journey, or while they keep a proposal about it, and never while it is a draft; anyone else the invitation
+	reaches reads that it is not shared with them. We keep only a reservation of the time slot (the time,
+	the calendar, the event identifier, its Google Meet link and a hash of your email address keyed with
+	a secret) and, when you book signed in, your account, so that the meeting is listed under your upcoming
+	meetings in your recruiter space with its link to join. It is deleted automatically when the slot ends
+	or the meeting is cancelled.
+</p>
+<p>
+	A signed-in visitor can also send the portfolio owner a <strong>proposal</strong>, without booking
+	a time. You enter your <strong>name</strong> and a <strong>message</strong> (optional when the
+	journey asked for a job description). Unlike the details of a booking, they are
+	<strong>stored in our database</strong>, with the job description you chose (the latest version
+	you shared with that owner), its score when the journey scores job descriptions, and the date.
+	Only the portfolio owner can read the proposal, signed in, on this site, even if you choose
+	another job description in their journey afterwards. They see it with the
+	<strong>email address of your account</strong>, the one Google verified: you do not enter it, it
+	is shown to you before you send, and it is read from your account when the owner opens their list,
+	not copied into the proposal. The site sends no email about a proposal: an owner who answers
+	writes to you from their own mailbox, outside this site. A proposal sent again to the same owner
+	about the same job description replaces the one before. See
+	<a class="link-text" href="#retention">how long we keep it</a>.
 </p>
 
 <h4 id="data-perfect-job">Your perfect job (private)</h4>
@@ -306,7 +328,8 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	To protect the site against abuse, we count some requests (meeting bookings, availability checks,
 	portfolio address checks) per IP address and per email address. The counters store only a hash of
 	the address keyed with a secret, never the address itself, and are deleted automatically at the
-	end of their window (from one hour to 30 days).
+	end of their window (from one hour to 30 days). We also count the proposals each account sends a
+	day, with a counter keyed by a hash of your account identifier, deleted the same way.
 </p>
 <p>
 	Our servers write a log of the requests they handle (method, route, status and errors), without IP
@@ -363,8 +386,8 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 			</tr>
 			<tr>
 				<td>
-					Journey progress and meeting booking, including sending your details to the portfolio
-					owner's calendar
+					Journey progress, meeting booking and proposals, including passing your details to the
+					portfolio owner or to their calendar
 				</td>
 				<td>Contract, or steps taken at your request before one, art. 6(1)(b)</td>
 			</tr>
@@ -407,8 +430,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 				<td> Security, rate limits, import quotas, abuse prevention, logs and monitoring </td>
 				<td>
 					Legitimate interest, art. 6(1)(f): keeping the site secure and available, preventing spam
-					bookings and the abuse of paid AI imports. The data is minimal, hashed where possible and
-					kept briefly; you can object (see <a class="link-text" href="#rights">your rights</a>)
+					bookings and proposals, and the abuse of paid AI imports. The data is minimal, hashed
+					where possible and kept briefly; you can object (see <a class="link-text" href="#rights"
+						>your rights</a
+					>)
 				</td>
 			</tr>
 			<tr>
@@ -433,8 +458,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 		<strong>Portfolio owners</strong>: the name, email address and note of a visitor who books a
 		meeting, with the details of the journey steps before it (such as the title and company of the
 		job description a recruiter picked), in their Google Calendar invitation; and the job
-		description a recruiter picked in their journey, as the recruiter shared it, on its private page
-		(see <a class="link-text" href="#data-journey">hiring journey</a>).
+		description a recruiter picked in their journey, as the recruiter shared it, on its private
+		page; the name, message and account email address of a visitor who sends them a proposal, with
+		the job description sent and its score, on this site (see
+		<a class="link-text" href="#data-journey">hiring journey</a>).
 	</li>
 	<li>
 		<strong>Visitors who book a meeting</strong>: the email address of the portfolio owner's
@@ -578,6 +605,17 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 				</td>
 			</tr>
 			<tr>
+				<td>
+					Proposals sent from a page for recruiters (name, message, the latest version shared of the
+					job description and its score)
+				</td>
+				<td>
+					{ROLE_PROPOSAL_LIMITS.retentionMonths} months at most after they were last sent. Before that,
+					until the portfolio owner removes them, or either of you deletes their account. When the recruiter
+					deletes the job description, its version and score are deleted too; the name and message stay
+				</td>
+			</tr>
+			<tr>
 				<td>Résumé and job description PDFs</td>
 				<td>
 					Not stored by us. Anthropic keeps API data only for a limited period under its commercial
@@ -648,9 +686,9 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 		>your account page</a
 	>
 	is immediate: your account, your portfolio and its experiences, your hiring journey and the progress
-	of its visitors, your progress in other journeys, your booking schedules and reservations, and your
-	job descriptions are removed from our database at once, the Google Calendar tokens are deleted and we
-	ask Google to revoke the access (you can check it in your
+	of its visitors, your progress in other journeys, the proposals you sent and received, your booking
+	schedules and reservations, and your job descriptions are removed from our database at once, the Google
+	Calendar tokens are deleted and we ask Google to revoke the access (you can check it in your
 	<a class="link-text" href={LINKS.googlePermissions} rel="noopener noreferrer"
 		>Google account permissions</a
 	>), and your portfolio address becomes available to others. What stays: skill names in the shared
@@ -668,14 +706,15 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	<li><strong>access</strong> your data and get a copy of it;</li>
 	<li>
 		<strong>rectify</strong> it: you edit your portfolio and job descriptions yourself (once a job description
-		is opened, its pay and conditions can no longer be changed: delete it, or ask us); your email address
-		is the one of your Google account;
+		is opened, its pay and conditions can no longer be changed: delete it, or ask us); you correct a proposal
+		by sending it again; your email address is the one of your Google account;
 	</li>
 	<li>
 		<strong>erase</strong> it: delete your account yourself from
 		<a class="link-text" href={resolve('/(site)/account')}>your account page</a>, or ask us; the
 		step suggestions and feedback published on GitHub, and the skill names kept in the shared
-		catalogue, are not removed with your account, so ask us for those;
+		catalogue, are not removed with your account, so ask us for those. To have a single proposal you
+		sent removed while you keep your account, ask us;
 	</li>
 	<li><strong>restrict</strong> its processing;</li>
 	<li>
@@ -705,8 +744,9 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 <p>
 	A Google account is needed to sign in: without it you can read a portfolio whose address you have,
 	but not create one or write a job description. Booking a meeting needs your name and email
-	address, which the portfolio owner needs to meet you. Everything else, including the résumé
-	import, is optional.
+	address, which the portfolio owner needs to meet you. Sending a proposal needs a Google account,
+	whose email address the owner can answer, and your name; a message is needed too when the journey
+	asks for no job description. Everything else, including the résumé import, is optional.
 </p>
 
 <h3 id="ai">AI and automated decisions</h3>
@@ -741,9 +781,9 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 <h3 id="children">Children</h3>
 <p>
 	The site is not intended for anyone under {MINIMUM_AGE} or below the minimum legal working age of their
-	country. Confirming it is required when you sign up from the home page, claim a portfolio or open the
-	recruiter space, and using an account means you meet these conditions. If we learn that an account belongs
-	to someone younger, we delete it. Parents and guardians can write to us at
+	country. Confirming it is required when you sign up from the home page, claim a portfolio, open the
+	recruiter space or send a proposal, and using an account means you meet these conditions. If we learn
+	that an account belongs to someone younger, we delete it. Parents and guardians can write to us at
 	<ContactEmail {publisher} {lang} /> to have it deleted.
 </p>
 
@@ -800,8 +840,9 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	<li>
 		<strong>Sign in with Google</strong>: we receive your Google account identifier, email address,
 		name and picture in a signed token, and keep only the identifier and the email address, to
-		create your account, sign you in and, if you offer meetings, invite you to those booked with
-		you.
+		create your account, sign you in, fill in your address when you book a meeting (you can change
+		it), invite you to the meetings booked with you if you offer them and, if you send a proposal,
+		show your address to the owner of the portfolio you send it to, so that they can answer you.
 	</li>
 	<li>
 		<strong>Google Calendar</strong>, only for portfolio owners who connect it: the site asks for
@@ -814,7 +855,8 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	<li>
 		Data received from Google is not used for advertising, not sold, not transferred to data
 		brokers, not sent to Anthropic or any other AI model and not used to train AI models. Nobody
-		reads it except with your permission, for security reasons or to comply with the law.
+		reads it except with your permission (as when you book a meeting or send a proposal), for
+		security reasons or to comply with the law.
 	</li>
 	<li>
 		The Calendar tokens are stored in our database so that a booking works while you are away; they
@@ -832,6 +874,6 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 <p>
 	When we change this policy materially, we update its date and version, tell you on the site or by
 	email before the change applies, and ask you to accept the new terms when you next sign up or
-	claim a portfolio, before you use the recruiter space again, or from your account page. This
-	version applies since {legalLastUpdated(lang)}.
+	claim a portfolio, before you use the recruiter space again or send a proposal, or from your
+	account page. This version applies since {legalLastUpdated(lang)}.
 </p>

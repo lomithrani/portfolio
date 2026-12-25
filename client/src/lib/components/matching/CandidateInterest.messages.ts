@@ -22,8 +22,8 @@ export const m = defineMessages({
 	 * (SharedInterest); the list says it once, in its intro
 	 */
 	next: {
-		en: 'To book a meeting with you, its recruiter goes through the steps of your page for recruiters.',
-		fr: 'Pour réserver un rendez-vous avec vous, son recruteur passe par les étapes de votre page recruteurs.'
+		en: 'To book a meeting with you or send you their proposal, its recruiter goes through the steps of your page for recruiters.',
+		fr: 'Pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, son recruteur passe par les étapes de votre page recruteurs.'
 	},
 	open: { en: 'Open the job', fr: "Voir l'offre" },
 	end: { en: 'End it', fr: 'Y mettre fin' },
@@ -44,8 +44,8 @@ export const m = defineMessages({
 		title: { en: 'End this mutual interest?', fr: 'Mettre fin à cet intérêt réciproque ?' },
 		/** Backed by: server/services/matches.ts endMatch (what it stored in the journey goes) */
 		description: {
-			en: 'Your page for recruiters will no longer hold this job for its recruiter: to book a meeting with you, they would go through its steps as anyone does. You cannot undo this.',
-			fr: "Votre page recruteurs ne retiendra plus cette offre pour son recruteur : pour réserver un rendez-vous avec vous, il passerait par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
+			en: 'Your page for recruiters will no longer hold this job for its recruiter: to book a meeting with you or send you their proposal, they would go through its steps as anyone does. You cannot undo this.',
+			fr: "Votre page recruteurs ne retiendra plus cette offre pour son recruteur : pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, il passerait par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
 		},
 		confirm: { en: 'End it', fr: 'Y mettre fin' },
 		busy: { en: 'Ending…', fr: 'Fin en cours…' },

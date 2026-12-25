@@ -1,12 +1,13 @@
 <!--
 @component
 Booking a meeting with a portfolio's owner: the meeting types (schedules) of the portfolio, the
-dates and free times of the one picked, then the booking form and its confirmation. The Hire
-page shows it alone (a journey that is only the meeting step) or as the meeting step of the
-hiring journey; requests carry the session, which the API checks against the steps before it.
+dates and free times of the one picked, then the booking form and its confirmation. Part of the
+meeting step of the hiring journey (steps/MeetingStep.svelte, which offers to send a proposal
+instead wherever this one stops, and keeps what was typed for it: `name`, `notes`); requests carry
+the session, which the API checks against the steps before it.
 -->
 <script lang="ts">
-	import { onMount, untrack, type ComponentProps } from 'svelte';
+	import { onMount, type ComponentProps } from 'svelte';
 	import { DatePicker, parseDate } from '@skeletonlabs/skeleton-svelte';
 	import type { DateValue } from '@skeletonlabs/skeleton-svelte';
 	import { intlLocale, wallDateInTimezone } from 'portfolio-common';
@@ -27,33 +28,45 @@ hiring journey; requests carry the session, which the API checks against the ste
 	let {
 		domainName,
 		ownerName,
-		prefill = {},
-		bookable = null,
+		name = $bindable(''),
+		email = $bindable(''),
+		notes = $bindable(''),
+		busy = $bindable(false),
 		onLocked,
 		onBooked,
-		onSchedules
+		onBookAnother,
+		onSchedules,
+		onStopped,
+		onSendInstead
 	}: {
 		/** The portfolio whose owner is booked */
 		domainName: string;
 		/** How the owner is named (the portfolio's title, else its name) */
 		ownerName: string;
-		/** The signed-in visitor's name and email, to start the form with */
-		prefill?: { name?: string; email?: string };
-		/**
-		 * Whether the owner's calendar offers a meeting type, as the page knows it when this mounts
-		 * (the server's render asked): false shows at once, on the server too, that online booking is
-		 * unavailable, then the meeting types are asked again
-		 */
-		bookable?: boolean | null;
+		/** The booking form's fields */
+		name?: string;
+		email?: string;
+		notes?: string;
+		/** A slot is being booked: nothing else may take this one's place meanwhile */
+		busy?: boolean;
 		/**
 		 * The hiring journey stopped a request: the session expired ('signed-out'), or a step
 		 * before the meeting is not done anymore ('locked'). The page loads the journey again
 		 */
 		onLocked?: (reason: 'signed-out' | 'locked') => void;
-		/** A meeting was booked (the journey's meeting step is done) */
+		/** A meeting was booked (the journey's meeting step is done): its confirmation shows */
 		onBooked?: () => void;
+		/** "Book another slot": the calendar shows again in place of the confirmation */
+		onBookAnother?: () => void;
 		/** The meeting types were loaded: how many there are */
 		onSchedules?: (count: number) => void;
+		/**
+		 * The owner's calendar turned out to take no bookings, with no meeting type left: nothing was
+		 * booked. `focused`: the visitor was using the page, not only opening it
+		 */
+		onStopped?: (focused: boolean) => void;
+		/** No date can be booked: the visitor would rather send a proposal */
+		onSendInstead?: () => void;
 	} = $props();
 
 	// Sent with every call: the hiring journey lets a signed-in visitor through (the API reads the
@@ -123,8 +136,9 @@ hiring journey; requests carry the session, which the API checks against the ste
 		};
 
 	let schedules = $state<PublicSchedule[]>([]);
-	// Known to be none (the server's render found none): said at once, while they are asked again
-	let schedulesLoading = $state(untrack(() => bookable !== false));
+	let schedulesLoading = $state(true);
+	/** The meeting types could not be loaded: whether the calendar can be booked is not known */
+	let schedulesFailed = $state(false);
 	let selectedSchedule = $state<PublicSchedule | null>(null);
 	// Why the meeting type picked went away (paused or deleted meanwhile): shown above the others
 	let notice = $state('');
@@ -141,21 +155,6 @@ hiring journey; requests carry the session, which the API checks against the ste
 	let slotsRequest = 0;
 	let selectedSlot = $state<Slot | null>(null);
 
-	// The signed-in account's name and email, followed while the visitor has not changed them: a
-	// sign-out or another account never leaves the previous one's in the form
-	let prefilled = untrack(() => ({ name: prefill.name ?? '', email: prefill.email ?? '' }));
-	let name = $state(prefilled.name);
-	let email = $state(prefilled.email);
-	$effect(() => {
-		const next = { name: prefill.name ?? '', email: prefill.email ?? '' };
-		untrack(() => {
-			if (name === prefilled.name) name = next.name;
-			if (email === prefilled.email) email = next.email;
-			prefilled = next;
-		});
-	});
-	let notes = $state('');
-	let booking = $state(false);
 	let bookingError = $state('');
 	let confirmation = $state<Confirmation | null>(null);
 
@@ -194,16 +193,14 @@ hiring journey; requests carry the session, which the API checks against the ste
 		error: { status: undefined, value: error }
 	});
 
-	/**
-	 * `autoSelect`: on arrival, a single schedule is selected right away. `quiet`: what is shown
-	 * stays while they are asked
-	 */
-	async function loadSchedules({ autoSelect = false, quiet = false } = {}) {
-		if (!quiet) schedulesLoading = true;
+	/** `autoSelect`: on arrival, a single schedule is selected right away */
+	async function loadSchedules({ autoSelect = false } = {}) {
+		schedulesLoading = true;
 		const { data: found, error } = await portfolioApi.appointments
 			.domains({ domainName: encodeURIComponent(domainName) })
 			.schedules.get(withCredentials)
 			.catch(unreachable);
+		schedulesFailed = !!error || !found;
 		if (!error && found) {
 			schedules = found;
 			onSchedules?.(found.length);
@@ -278,7 +275,17 @@ hiring journey; requests carry the session, which the API checks against the ste
 		const failure = availabilityFailure(loaded.error, datesMessages.datesFailed);
 		bookableDates = { status: 'error', message: failure.message, retry: failure.retry };
 		if (failure.reloadJourney) onLocked?.(lockReason(loaded.error));
-		if (failure.reloadSchedules) await loadSchedules();
+		if (failure.reloadSchedules) await reloadSchedules();
+	}
+
+	/**
+	 * The calendar refused what was asked: the meeting types it still offers. Once there is none, the
+	 * step takes this component off the page: it is told first why (onStopped, read before it goes)
+	 */
+	async function reloadSchedules(focused = document.activeElement !== document.body) {
+		const stopped = onStopped;
+		await loadSchedules();
+		if (!schedulesFailed && schedules.length === 0) stopped?.(focused);
 	}
 
 	/** A date the API listed turned out to have no free slot left: grey it out too */
@@ -333,7 +340,7 @@ hiring journey; requests carry the session, which the API checks against the ste
 			slotsLoaded = false;
 			slotsError = { message: failure.message, retry: failure.retry };
 			if (failure.reloadJourney) onLocked?.(lockReason(error));
-			if (failure.reloadSchedules) await loadSchedules();
+			if (failure.reloadSchedules) await reloadSchedules();
 			return;
 		}
 		slots = available;
@@ -342,8 +349,8 @@ hiring journey; requests carry the session, which the API checks against the ste
 	}
 
 	async function book() {
-		if (!selectedSchedule || !selectedSlot) return;
-		booking = true;
+		if (!selectedSchedule || !selectedSlot || busy) return;
+		busy = true;
 		bookingError = '';
 
 		const { data: booked, error } = await portfolioApi.appointments.book
@@ -359,7 +366,7 @@ hiring journey; requests carry the session, which the API checks against the ste
 			)
 			.catch(unreachable);
 
-		booking = false;
+		busy = false;
 		if (error || !booked) {
 			const status = errorStatus(error);
 			if (isSlotUnavailable(error)) {
@@ -371,8 +378,8 @@ hiring journey; requests carry the session, which the API checks against the ste
 				return;
 			} else if (status === 409) {
 				// The owner's calendar cannot take bookings now (not connected, or its Google access
-				// was revoked): reloading the schedules shows that online booking is unavailable
-				await loadSchedules();
+				// was revoked): with no meeting type left, the step offers to send a proposal instead
+				await reloadSchedules(true);
 				bookingError = datesMessages.bookingUnavailable;
 				return;
 			} else if (status === 429 && typeof error?.value === 'string') {
@@ -423,7 +430,7 @@ hiring journey; requests carry the session, which the API checks against the ste
 		});
 	}
 
-	onMount(() => loadSchedules({ autoSelect: true, quiet: !schedulesLoading }));
+	onMount(() => loadSchedules({ autoSelect: true }));
 </script>
 
 <div class="space-y-8">
@@ -455,6 +462,7 @@ hiring journey; requests carry the session, which the API checks against the ste
 				class="btn preset-tonal"
 				onclick={() => {
 					confirmation = null;
+					onBookAnother?.();
 					selectedSlot = null;
 					loadSlots();
 				}}
@@ -472,12 +480,18 @@ hiring journey; requests carry the session, which the API checks against the ste
 				aria-hidden="true"
 			></div>
 		</div>
-	{:else if schedules.length === 0}
-		<!-- Also on the server's render, when it found no meeting type -->
-		<section class="card p-6">
-			<p class="opacity-75">{datesMessages.bookingUnavailable}</p>
-		</section>
-	{:else}
+	{:else if schedulesFailed && schedules.length === 0}
+		<div class="space-y-2" role="alert">
+			<p class="text-sm text-error-700-300">{datesMessages.schedulesFailed}</p>
+			<button
+				type="button"
+				class="btn btn-sm preset-tonal"
+				onclick={() => loadSchedules({ autoSelect: true })}
+			>
+				{common.retry}
+			</button>
+		</div>
+	{:else if schedules.length > 0}
 		{#if notice}
 			<p class="card preset-tonal-warning p-4 text-sm" role="status">{notice}</p>
 		{/if}
@@ -539,8 +553,19 @@ hiring journey; requests carry the session, which the API checks against the ste
 					</div>
 				{:else if bookableDates.dates.length === 0}
 					<p class="text-sm opacity-75" role="status">
-						{m.noDate(selectedSchedule.maxAdvanceDays)}
+						{onSendInstead
+							? m.noDateSend(selectedSchedule.maxAdvanceDays)
+							: m.noDate(selectedSchedule.maxAdvanceDays)}
 					</p>
+					{#if onSendInstead}
+						<button
+							type="button"
+							class="btn preset-filled-primary-700-300 min-h-11 max-w-full whitespace-normal"
+							onclick={onSendInstead}
+						>
+							{m.sendInstead}
+						</button>
+					{/if}
 				{:else if calendarBounds && opensOn}
 					<div class="space-y-2">
 						<p class="label-text" id="booking-date-label">{m.pickDate}</p>
@@ -690,8 +715,8 @@ hiring journey; requests carry the session, which the API checks against the ste
 						{#if bookingError}
 							<p class="text-sm text-error-500">{bookingError}</p>
 						{/if}
-						<button class="btn preset-filled-primary-700-300" type="submit" disabled={booking}>
-							{booking ? m.submitting : m.confirm}
+						<button class="btn preset-filled-primary-700-300" type="submit" disabled={busy}>
+							{busy ? m.submitting : m.confirm}
 						</button>
 					</form>
 				{/if}

@@ -7,6 +7,9 @@ has none, with the terms checkbox there). A sign-in that opens a space goes thro
 services/authentication.ts, with the consent it needs, not through this button.
 Google's sign-in is loaded only once the visitor asks for it: a local "Sign in with Google" button
 first (nothing reaches accounts.google.com before), then Google's button and its One Tap prompt.
+Inside another app's browser (a link opened from LinkedIn's app), where Google refuses to sign people
+in, it says to open the page in the phone's own browser, with the page's link to copy; the button
+stays: what the browser says of itself is only a hint.
 Google Identity has one credential callback for the whole page: this button takes it when it is
 clicked (the header's sign-in takes it back when it is clicked in turn).
 -->
@@ -16,7 +19,9 @@ clicked (the header's sign-in takes it back when it is clicked in turn).
 	import { common } from '#lib/i18n/common.messages.ts';
 	import { login } from '#services/authentication.ts';
 	import { setupGoogleIdentity } from '#services/googleIdentity.ts';
+	import { isInAppBrowser } from '#services/inAppBrowser.ts';
 	import { toaster } from '#services/toaster.ts';
+	import CopyLink from '#components/share/CopyLink.svelte';
 	import { m } from './SignInButton.messages.ts';
 
 	let buttonContainer: HTMLDivElement | undefined = $state();
@@ -24,6 +29,8 @@ clicked (the header's sign-in takes it back when it is clicked in turn).
 	/** Loads Google's sign-in (set once mounted) */
 	let start: () => void = () => {};
 	let errorMessage = $state('');
+	/** The page's address, to open elsewhere, when this is another app's browser */
+	let openElsewhere = $state('');
 
 	const isDark = () => document.documentElement.classList.contains('dark');
 
@@ -32,6 +39,7 @@ clicked (the header's sign-in takes it back when it is clicked in turn).
 	const FAILED_MESSAGE = common.signInFailed;
 
 	onMount(() => {
+		if (isInAppBrowser(navigator.userAgent)) openElsewhere = location.href;
 		let destroyed = false;
 		let clickedAt = 0;
 
@@ -102,6 +110,12 @@ clicked (the header's sign-in takes it back when it is clicked in turn).
 </script>
 
 <div class="space-y-3">
+	{#if openElsewhere}
+		<div class="card preset-tonal-warning space-y-3 p-4 text-sm" data-in-app-browser>
+			<p>{m.openElsewhere}</p>
+			<CopyLink link={openElsewhere} tone="tonal" stacked />
+		</div>
+	{/if}
 	<!-- Kept in the page while signing in: Google's popup reports to its button -->
 	{#if status === 'idle' || status === 'unavailable'}
 		<button

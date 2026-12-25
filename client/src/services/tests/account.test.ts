@@ -224,6 +224,8 @@ describe('spaceToRecord', () => {
 		expect(spaceToRecord(both, '/opportunities/65e2e00000000000000000aa')).toBe('candidate');
 		// The inbox of matching: the jobs proposed to the owner, their mutual interests
 		expect(spaceToRecord(both, '/opportunities')).toBe('candidate');
+		// The proposals recruiters sent the owner
+		expect(spaceToRecord(both, '/opportunities/received')).toBe('candidate');
 		expect(spaceToRecord({ domain: 'bo.both' }, '/opportunities/1')).toBe('candidate');
 		// Already active, an account without a portfolio, or a page that only starts like it
 		expect(spaceToRecord({ ...both, activeMode: 'candidate' }, '/opportunities/1')).toBeNull();

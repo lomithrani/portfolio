@@ -11,7 +11,7 @@
 		InformationCircle,
 		LockClosed
 	} from 'svelte-heros-v2';
-	import { JOB_STATUS_LABELS } from 'portfolio-common';
+	import { JOB_STATUS_LABELS, OPEN_JOB_STATUS } from 'portfolio-common';
 	import JobEditor from '#components/job-editor/JobEditor.svelte';
 	import EditorPlaceholder from '#components/job-editor/EditorPlaceholder.svelte';
 	import PageNotice from '#components/job-editor/PageNotice.svelte';
@@ -48,14 +48,15 @@
 	// deleted since its copy was started leaves that copy, kept in this browser, to finish from a
 	// blank form). Nothing is saved until the recruiter creates it. Rendered in the
 	// browser only (recruiter/+layout.ts). Opened from a portfolio's hiring journey
-	// (?journey=<portfolio>), it goes back there once the posting is created, to pick it. A
-	// recruiter whose session says they have not accepted the terms in force accepts them first
-	// (TermsAcceptance), as the other recruiter pages ask once the API refused them: the form opens
-	// once they have (the API would refuse to save it). While matching is on (notificationsStore), a
-	// job created open can be proposed to candidates at once: ticked to start with, unless the job is
-	// written from a candidate's hiring journey (?journey=: it is shared with that candidate) or is a
-	// copy (?duplicate=: copies of a job that differ in one term are what reviewers refuse, since they
-	// would tell candidates' floors apart).
+	// (?journey=<portfolio>), it starts open, whatever it starts from (only an open job can be shared
+	// there; OpenJobDialog still asks before its terms lock), and goes back there once created, to be
+	// shared. A recruiter whose session says they have not accepted the terms in force accepts them
+	// first (TermsAcceptance), as the other recruiter pages ask once the API refused them: the form
+	// opens once they have (the API would refuse to save it). While matching is on
+	// (notificationsStore), a job created open can be proposed to candidates at once: ticked to start
+	// with, unless the job is written from a candidate's hiring journey (?journey=: it is shared with
+	// that candidate) or is a copy (?duplicate=: copies of a job that differ in one term are what
+	// reviewers refuse, since they would tell candidates' floors apart).
 
 	// Read once: the import is taken when the editor opens, and the parameter goes once discarded
 	const importRequested = untrack(() => page.url.searchParams.get('import') === '1');
@@ -290,10 +291,12 @@
 					{imported
 						? m.introImported
 						: source.kind === 'loaded' && duplicateSource
-							? m.introDuplicate(source.job.title)
+							? m.introDuplicate(source.job.title, !journeyDomain)
 							: source.kind === 'orphan' && duplicateSource
 								? m.introOrphanCopy
-								: m.intro(JOB_STATUS_LABELS.open)}
+								: journeyDomain
+									? m.introJourney
+									: m.intro(JOB_STATUS_LABELS.open)}
 				</p>
 			</div>
 			{#if journeyDomain}
@@ -331,6 +334,7 @@
 					userId={editorUser}
 					{imported}
 					duplicate={duplicateSource}
+					startStatus={journeyDomain ? OPEN_JOB_STATUS : undefined}
 					cancelHref={journeyHref ?? recruiterHref}
 					{recruiterHref}
 					matchingDefault={!journeyDomain && !duplicateId}

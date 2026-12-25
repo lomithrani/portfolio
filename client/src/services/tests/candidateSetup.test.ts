@@ -108,8 +108,8 @@ describe('the checklist', () => {
 			journey: false,
 			calendar: false
 		});
-		expect(setupProgress(NEW)).toEqual({ done: 0, total: 4, complete: false });
-		expect(setupProgress(READY)).toEqual({ done: 4, total: 4, complete: true });
+		expect(setupProgress(NEW)).toEqual({ done: 0, total: 3, complete: false });
+		expect(setupProgress(READY)).toEqual({ done: 3, total: 3, complete: true });
 	});
 
 	it('counts the experiences once there is one', () => {
@@ -161,7 +161,7 @@ describe('the checklist', () => {
 		).toBe(false);
 	});
 
-	it('counts the calendar once connected with a meeting type open', () => {
+	it('has the calendar done once connected with a meeting type open', () => {
 		const calendar = (changes: Partial<Readiness['calendar']>) =>
 			done({ ...NEW, calendar: { ...READY.calendar, ...changes } }).calendar;
 		expect(calendar({})).toBe(true);
@@ -170,24 +170,64 @@ describe('the checklist', () => {
 		expect(calendar({ connected: false, reconnect: true })).toBe(false);
 	});
 
-	it('leaves the calendar out on a site that takes no Google Calendar connection', () => {
-		const site = { ...READY, calendar: { ...NEW.calendar, configured: false } };
-		const calendar = setupItems(site).find((item) => item.id === 'calendar');
-		expect(calendar).toEqual({ id: 'calendar', done: false, counted: false });
-		expect(setupProgress(site)).toEqual({ done: 3, total: 3, complete: true });
-		expect(termsProgress(site)).toEqual({ done: 2, total: 2, complete: true });
+	it('never waits for the calendar: it is optional, open or not', () => {
+		const item = (readiness: Readiness) =>
+			setupItems(readiness).find((item) => item.id === 'calendar');
+		// Never connected, or connected without hours to book: offered, never counted
+		for (const calendar of [
+			NEW.calendar,
+			{ ...NEW.calendar, connected: true },
+			{ ...READY.calendar, enabledSchedules: 0 }
+		]) {
+			const site = { ...READY, calendar };
+			expect(item(site)).toEqual({ id: 'calendar', done: false, available: true, counted: false });
+			expect(setupProgress(site)).toEqual({ done: 3, total: 3, complete: true });
+			expect(termsProgress(site)).toEqual({ done: 2, total: 2, complete: true });
+		}
+		// Open, it adds nothing to the count either
+		expect(item(READY)).toEqual({ id: 'calendar', done: true, available: true, counted: false });
+	});
+
+	it('counts the calendar as to do once Google refused the access the owner had given', () => {
+		const broken = {
+			...READY,
+			calendar: { ...READY.calendar, connected: false, reconnect: true }
+		};
+		expect(setupItems(broken).find((item) => item.id === 'calendar')).toEqual({
+			id: 'calendar',
+			done: false,
+			available: true,
+			counted: true
+		});
+		expect(setupProgress(broken)).toEqual({ done: 3, total: 4, complete: false });
+		expect(termsProgress(broken)).toEqual({ done: 2, total: 3, complete: false });
+	});
+
+	it('has nothing to offer for the calendar on a site that takes no Google Calendar', () => {
+		for (const reconnect of [false, true]) {
+			const site = { ...READY, calendar: { ...NEW.calendar, configured: false, reconnect } };
+			const calendar = setupItems(site).find((item) => item.id === 'calendar');
+			expect(calendar).toEqual({
+				id: 'calendar',
+				done: false,
+				available: false,
+				counted: false
+			});
+			expect(setupProgress(site)).toEqual({ done: 3, total: 3, complete: true });
+			expect(termsProgress(site)).toEqual({ done: 2, total: 2, complete: true });
+		}
 	});
 
 	it('says how far the terms are, the experiences apart', () => {
-		expect(termsProgress(NEW)).toEqual({ done: 0, total: 3, complete: false });
+		expect(termsProgress(NEW)).toEqual({ done: 0, total: 2, complete: false });
 		expect(termsProgress({ ...READY, experiences: 0 })).toEqual({
-			done: 3,
-			total: 3,
+			done: 2,
+			total: 2,
 			complete: true
 		});
 		expect(setupProgress({ ...READY, experiences: 0 })).toEqual({
-			done: 3,
-			total: 4,
+			done: 2,
+			total: 3,
 			complete: false
 		});
 	});
@@ -209,6 +249,15 @@ describe('the admin page’s tabs', () => {
 		expect(defaultAdminTab(NEW)).toBe('start');
 		expect(defaultAdminTab({ ...READY, experiences: 0 })).toBe('start');
 		expect(defaultAdminTab(READY)).toBe('appearance');
+		// Everything but the calendar, which is optional
+		expect(defaultAdminTab({ ...READY, calendar: NEW.calendar })).toBe('appearance');
+		// Its access refused since: the checklist says what broke
+		expect(
+			defaultAdminTab({
+				...READY,
+				calendar: { ...READY.calendar, connected: false, reconnect: true }
+			})
+		).toBe('start');
 		// Not read: the tab says why
 		expect(defaultAdminTab(null)).toBe('start');
 	});

@@ -96,6 +96,8 @@ l'éditeur vient uniquement des variables LEGAL_* (PublisherDetails).
 <ol>
 	<li>
 		l'adresse exacte (URL) du contenu, et l'endroit de la page où il se trouve si elle est longue ;
+		pour une proposition que vous avez reçue, qui n'a pas d'adresse propre, qui l'a envoyée et quand
+		;
 	</li>
 	<li>
 		les raisons pour lesquelles vous l'estimez illicite, avec assez de précision pour les comprendre

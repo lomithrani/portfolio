@@ -16,6 +16,7 @@ import {
   JobPosting,
   Match,
   RateLimitCounter,
+  RoleProposal,
   Skill,
   User,
   PerfectJob,
@@ -93,6 +94,7 @@ afterEach(async () => {
   await AppointmentSchedule.deleteMany({ user: { $in: userIds } });
   await AppointmentBooking.deleteMany({ user: { $in: userIds } });
   await DiscoveryProfile.deleteMany({ user: { $in: userIds } });
+  await RoleProposal.deleteMany({ $or: [{ owner: { $in: userIds } }, { visitor: { $in: userIds } }] });
   await Match.deleteMany({ _id: { $in: [...createdMatches] } });
   createdMatches.clear();
   await mongoose.connection.collection(LEGACY_WORKFLOWS_COLLECTION).deleteMany({ name: named });
@@ -303,7 +305,8 @@ const remaining = async (userId: string, domainName: string, experienceId: strin
   appointmentBookings: await AppointmentBooking.countDocuments({ user: userId }),
   bookedMeetings: await AppointmentBooking.countDocuments({ visitor: userId }),
   discoveryProfiles: await DiscoveryProfile.countDocuments({ user: userId }),
-  matches: await Match.countDocuments({ $or: [{ candidate: userId }, { recruiter: userId }] })
+  matches: await Match.countDocuments({ $or: [{ candidate: userId }, { recruiter: userId }] }),
+  roleProposals: await RoleProposal.countDocuments({ $or: [{ owner: userId }, { visitor: userId }] })
 });
 
 const nothing = {
@@ -319,7 +322,8 @@ const nothing = {
   appointmentBookings: 0,
   bookedMeetings: 0,
   discoveryProfiles: 0,
-  matches: 0
+  matches: 0,
+  roleProposals: 0
 };
 
 /** Routes global fetch to a fake of Google's revocation endpoint; anything else fails the test */
@@ -389,6 +393,19 @@ describe('DELETE /me', () => {
     const asRecruiter = await storeMatch({ job: candidate.posting._id, recruiter: candidate.userId, candidate: other.userId }, true);
     const ofItsJob = await storeMatch({ job: candidate.posting._id, recruiter: new Types.ObjectId(), candidate: new Types.ObjectId() });
     const othersOwn = await storeMatch({ job: other.posting._id, recruiter: other.userId, candidate: new Types.ObjectId() }, true);
+    // What recruiters sent from a page for recruiters without booking a time: to the account, by it,
+    // and to the other account by a stranger
+    const proposal = (owner: string, visitor: string | Types.ObjectId) => ({
+      owner,
+      visitor,
+      name: 'Jane',
+      message: t.id('proposal'),
+      sentAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+    await RoleProposal.create(proposal(candidate.userId, other.userId));
+    await RoleProposal.create(proposal(other.userId, candidate.userId));
+    await RoleProposal.create(proposal(other.userId, new Types.ObjectId()));
     const otherBefore = await remaining(other.userId, other.domainName, other.experienceId);
     expect(await remaining(candidate.userId, candidate.domainName, candidate.experienceId)).toEqual({
       user: 1,
@@ -403,7 +420,8 @@ describe('DELETE /me', () => {
       appointmentBookings: 1,
       bookedMeetings: 1,
       discoveryProfiles: 1,
-      matches: 2
+      matches: 2,
+      roleProposals: 2
     });
 
     const result = await deleteMe(candidate.cookie);
@@ -415,7 +433,8 @@ describe('DELETE /me', () => {
     expect(await remaining(other.userId, other.domainName, other.experienceId)).toEqual({
       ...otherBefore,
       workflowInstances: 0,
-      matches: 1
+      matches: 1,
+      roleProposals: 1
     });
     expect(await Match.countDocuments({ _id: { $in: [asCandidate, asRecruiter, ofItsJob] } })).toBe(0);
     expect(await Match.exists({ _id: othersOwn })).not.toBeNull();
@@ -657,6 +676,7 @@ describe('deleteAccount', () => {
       legacyJobApplications: 1,
       discoveryProfiles: 1,
       matches: 0,
+      roleProposals: 0,
       googleCalendar: 'none'
     });
     expect(await remaining(account.userId, account.domainName, account.experienceId)).toEqual(nothing);

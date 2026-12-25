@@ -1,12 +1,12 @@
 // The landing page (/), for talent: a career tool they keep, whose page for recruiters can ask for
 // the job and its pay before the call (the gate journey, one click from Get started; the default
-// journey is the meeting alone). Every claim must be true of the code: the messages that
-// promise something name what backs them (`Backed by:`), so whoever changes or removes that code
-// finds the claim to change with it (CLAUDE.md, "Landing page and onboarding"). Nothing here may
-// promise a feature that is not shipped. The share images (static/og-image*.png,
-// client/scripts/og-image/) carry the hero's headline, the steps of a journey (meta.imageSteps)
-// and three promise titles in each language (shareImage.ts), which their alternative text
-// (meta.imageAlt) names too.
+// journey is its last step alone: a meeting booked, or a proposal sent without a time, which needs
+// no calendar). Every claim must be true of the code: the messages that promise something name what
+// backs them (`Backed by:`), so whoever changes or removes that code finds the claim to change with
+// it (CLAUDE.md, "Landing page and onboarding"). Nothing here may promise a feature that is not
+// shipped. The share images (static/og-image*.png, client/scripts/og-image/) carry the hero's
+// headline, the steps of a journey (meta.imageSteps) and three promise titles in each language
+// (shareImage.ts), which their alternative text (meta.imageAlt) names too.
 import { defineMessages } from 'portfolio-common';
 
 export const m = defineMessages({
@@ -21,7 +21,7 @@ export const m = defineMessages({
 		 * tab: client/src/lib/components/admin/StartTab.svelte), the job match step
 		 * (server/services/workflowSteps/jobMatch.ts) and the meeting locked until the steps before it
 		 * succeed (openStepOfType of server/services/workflows.ts). "Can": the default journey is the
-		 * meeting alone (DEFAULT_WORKFLOW_STEPS)
+		 * meeting step alone (DEFAULT_WORKFLOW_STEPS), and opening a calendar is the owner's choice
 		 */
 		description: {
 			en: 'Free for talent, always. Send recruiters your link: your page can ask for the job first, score it against your expectations, and only then open your calendar.',
@@ -60,8 +60,8 @@ export const m = defineMessages({
 		 * (journeyTemplate('gate'): a job step, then the job match, then the meeting), the job match
 		 * step scoring the job against the owner's criteria (server/services/workflowSteps/jobMatch.ts,
 		 * scorePerfectJob of common/models/perfectJob.ts) and the meeting locked until the steps
-		 * before it succeed (openStepOfType of server/services/workflows.ts). The lead says it takes
-		 * asking for the job
+		 * before it succeed (openStepOfType and, for a proposal, submitStep of
+		 * server/services/workflows.ts). The lead says it takes asking for the job
 		 */
 		headlineAccent: {
 			en: '<phrase>Your expectations first.</phrase> <phrase>The call after.</phrase>',
@@ -72,12 +72,13 @@ export const m = defineMessages({
 		 * in one click (client/src/lib/components/admin/StartTab.svelte, journeyTemplate('gate') of
 		 * common/models/workflow.ts), the job step (server/services/workflowSteps/job.ts: an open job
 		 * description, with its pay range), the job match step (jobMatch.ts: the minimum the owner
-		 * set) and openStepOfType of server/services/workflows.ts (no slot before the steps before
-		 * the meeting succeeded)
+		 * set), openStepOfType and submitStep of server/services/workflows.ts (no slot, no proposal
+		 * before the steps before the meeting succeeded), and GET /proposals (the owner's "Proposals
+		 * received")
 		 */
 		lead: {
-			en: 'Reply with your link to the recruiters who write to you. Ask for the job first, in one click: they share it with its pay, it is scored against what you want, and only a job that passes gets a slot in your calendar.',
-			fr: "Répondez avec votre lien aux recruteurs qui vous écrivent. Demandez d'abord l'offre, en un clic : ils la partagent avec sa rémunération, elle est notée selon ce que vous voulez, et seule une offre qui passe obtient un créneau dans votre agenda."
+			en: 'Reply with your link to the recruiters who write to you. Ask for the job first, in one click: they share it with its pay, it is scored against what you want, and only a job that passes reaches you, as a meeting or a proposal to read.',
+			fr: "Répondez avec votre lien aux recruteurs qui vous écrivent. Demandez d'abord l'offre, en un clic : ils la partagent avec sa rémunération, elle est notée selon ce que vous voulez, et seule une offre qui passe vous parvient, en rendez-vous ou en proposition à lire."
 		},
 		create: { en: 'Create your portfolio', fr: 'Créer mon portfolio' },
 		open: { en: 'Open my portfolio', fr: 'Ouvrir mon portfolio' },
@@ -107,13 +108,13 @@ export const m = defineMessages({
 		title: { en: 'Send your link', fr: 'Envoyez votre lien' },
 		/**
 		 * Backed by: openWorkflowSteps of common/models/workflow.ts (a step opens once every step
-		 * before it succeeded) and openStepOfType of server/services/workflows.ts (no slot, no
-		 * booking before that). "The steps you choose to ask for": the default journey asks for none
-		 * before the meeting (DEFAULT_WORKFLOW_STEPS)
+		 * before it succeeded), openStepOfType and submitStep of server/services/workflows.ts (no
+		 * slot, no booking, no proposal before that). "The steps you choose to ask for": the default
+		 * journey asks for none before the meeting (DEFAULT_WORKFLOW_STEPS)
 		 */
 		intro: {
-			en: 'Reply with your link. Recruiters follow the steps you choose to ask for, in your order, before a meeting lands in your calendar.',
-			fr: "Répondez avec votre lien. Les recruteurs suivent les étapes que vous choisissez de demander, dans votre ordre, avant qu'un rendez-vous n'arrive dans votre agenda."
+			en: 'Reply with your link. Recruiters follow the steps you choose to ask for, in your order, before they book a meeting or send you a proposal.',
+			fr: 'Répondez avec votre lien. Les recruteurs suivent les étapes que vous choisissez de demander, dans votre ordre, avant de réserver un rendez-vous ou de vous envoyer une proposition.'
 		},
 		/** The step types of a hiring journey, in the order of the gate journey */
 		steps: {
@@ -127,16 +128,17 @@ export const m = defineMessages({
 			},
 			/**
 			 * Backed by: the job step (server/services/workflowSteps/job.ts: one of the recruiter's open
-			 * job descriptions, or one written from the page) and its line in the meeting invitation,
-			 * which links the job's private page (opportunityPath of common/models/jobPosting.ts).
+			 * job descriptions, or one written from the page), its line in the meeting invitation and
+			 * the job of a proposal (GET /proposals), which both link the job's private page
+			 * (opportunityPath of common/models/jobPosting.ts).
 			 * validateJobPosting of common/models/jobPosting.ts requires its pay and its contract; the
 			 * remote days, the place (none for a fully remote job) and the skills are optional
 			 */
 			job: {
 				title: { en: 'They share the job', fr: 'Ils partagent leur offre' },
 				text: {
-					en: 'One of their job descriptions, picked or written here, with its pay and contract, and what it says of remote days, location and skills. You find it in the meeting invitation.',
-					fr: "L'une de leurs offres d'emploi, choisie ou rédigée ici, avec sa rémunération et son contrat, et ce qu'elle dit du télétravail, du lieu et des compétences. Vous la retrouvez dans l'invitation au rendez-vous."
+					en: 'One of their job descriptions, picked or written here, with its pay and contract, and what it says of remote days, location and skills. You find it in the meeting invitation or in their proposal.',
+					fr: "L'une de leurs offres d'emploi, choisie ou rédigée ici, avec sa rémunération et son contrat, et ce qu'elle dit du télétravail, du lieu et des compétences. Vous la retrouvez dans l'invitation au rendez-vous ou dans leur proposition."
 				}
 			},
 			/**
@@ -151,28 +153,31 @@ export const m = defineMessages({
 				}
 			},
 			/**
-			 * Backed by: the meeting step (client/src/lib/components/hire/MeetingBooking.svelte,
-			 * POST /appointments/book: a free slot of the owner's appointment schedule)
+			 * Backed by: the meeting step: a free slot of the owner's appointment schedule
+			 * (client/src/lib/components/hire/MeetingBooking.svelte, POST /appointments/book), or a
+			 * proposal, sent whether a calendar is open or not (`submit` of
+			 * server/services/workflowSteps/meeting.ts) and read on "Proposals received"
+			 * (GET /proposals). No email is sent about one: say nothing that promises it
 			 */
 			meeting: {
 				title: {
-					en: 'Only then, they book a meeting',
-					fr: 'Alors seulement, ils réservent un rendez-vous'
+					en: 'Only then, they reach you',
+					fr: 'Alors seulement, ils vous contactent'
 				},
 				text: {
-					en: 'In a free slot of your Google Calendar. No emails to find a time.',
-					fr: 'Dans un créneau libre de votre Google Agenda. Aucun e-mail pour trouver un horaire.'
+					en: 'They book a free slot of your Google Calendar, or send you a proposal to read. The calendar is optional.',
+					fr: "Ils réservent un créneau libre de votre Google Agenda, ou vous envoient une proposition à lire. L'agenda est facultatif."
 				}
 			}
 		},
 		/**
-		 * Backed by: DEFAULT_WORKFLOW_STEPS (the meeting alone) and journeyTemplate('gate') of
+		 * Backed by: DEFAULT_WORKFLOW_STEPS (the meeting step alone) and journeyTemplate('gate') of
 		 * common/models/workflow.ts, saved in one click from the admin's Get started tab
 		 * (StartTab.svelte); any other journey in the Hiring journey tab (WorkflowsTab.svelte)
 		 */
 		keep: {
-			en: 'Your portfolio starts with the meeting alone. Ask for the job first in one click, from your settings, or choose your own steps.',
-			fr: "Votre portfolio commence avec le rendez-vous seul. Demandez d'abord l'offre en un clic, depuis vos réglages, ou choisissez vos propres étapes."
+			en: 'Your portfolio starts with the last step alone: a meeting or a proposal. Ask for the job first in one click, from your settings, or choose your own steps.',
+			fr: "Votre portfolio commence avec la dernière étape seule : un rendez-vous ou une proposition. Demandez d'abord l'offre en un clic, depuis vos réglages, ou choisissez vos propres étapes."
 		},
 		/** client/static/landing/demo-journey.*, recorded with client/scripts/landing-demos/ */
 		demo: {
@@ -214,8 +219,9 @@ export const m = defineMessages({
 		 * JOB_LIMITS.pay.maxRangeRatio times the bottom, `ratio` here). "Scored as if": a posting
 		 * opened before the cap may state a wider range (requireOpenablePay of
 		 * server/services/jobPostings.ts refuses only a first opening); the job step's line in the
-		 * meeting invitation (`describe` of server/services/workflowSteps/job.ts, opportunityPath).
-		 * "If you ask": the default journey is the meeting alone (DEFAULT_WORKFLOW_STEPS). "The job",
+		 * meeting invitation (`describe` of server/services/workflowSteps/job.ts, opportunityPath) and
+		 * the job of a proposal (server/services/roleProposals.ts), both read on its private page. "If
+		 * you ask": the default journey is the meeting step alone (DEFAULT_WORKFLOW_STEPS). "The job",
 		 * not "the pay": the job comes first, its pay range with it, and the share image draws this
 		 * title under "You never pay", where "the pay first" could read as "you pay first"
 		 */
@@ -227,9 +233,9 @@ export const m = defineMessages({
 			},
 			text: {
 				en: (ratio: number) =>
-					`In one click, your page asks recruiters for the job before the meeting, and the meeting invitation links to it. Every job description on Portfolio states its pay range, and a range too wide cannot hide a low bottom: it is scored as if its top were at most ${ratio.toLocaleString('en-GB')} times its bottom.`,
+					`In one click, your page asks recruiters for the job before a meeting or a proposal, and you can read it in either case. Every job description on Portfolio states its pay range, and a range too wide cannot hide a low bottom: it is scored as if its top were at most ${ratio.toLocaleString('en-GB')} times its bottom.`,
 				fr: (ratio: number) =>
-					`En un clic, votre page demande l'offre aux recruteurs avant le rendez-vous, et l'invitation au rendez-vous renvoie vers elle. Chaque offre sur Portfolio indique sa fourchette de rémunération, et une fourchette trop large ne cache pas un bas trop faible : elle est notée comme si son haut valait au plus ${ratio.toLocaleString('fr-FR')} fois son bas.`
+					`En un clic, votre page demande l'offre aux recruteurs avant un rendez-vous ou une proposition, et vous pouvez la lire dans les deux cas. Chaque offre sur Portfolio indique sa fourchette de rémunération, et une fourchette trop large ne cache pas un bas trop faible : elle est notée comme si son haut valait au plus ${ratio.toLocaleString('fr-FR')} fois son bas.`
 			}
 		},
 		/**
@@ -252,13 +258,14 @@ export const m = defineMessages({
 		/**
 		 * Backed by: the Hiring journey tab (client/src/lib/components/admin/WorkflowsTab.svelte,
 		 * PUT /workflow through parseWorkflow), openWorkflowSteps of common/models/workflow.ts and
-		 * openStepOfType of server/services/workflows.ts (the owner's order, for every visitor)
+		 * openStepOfType and submitStep of server/services/workflows.ts (the owner's order, for every
+		 * visitor)
 		 */
 		steps: {
 			title: { en: 'Your steps, your order', fr: 'Vos étapes, dans votre ordre' },
 			text: {
-				en: 'A note to read, the job to share, a score to reach, then a slot in your calendar: you choose which, and every recruiter follows them.',
-				fr: 'Une note à lire, une offre à partager, un résultat à atteindre, puis un créneau dans votre agenda : vous choisissez lesquelles, et chaque recruteur les suit.'
+				en: 'A note to read, the job to share, a score to reach: you choose what comes before a meeting or a proposal, and every recruiter follows your steps.',
+				fr: 'Une note à lire, une offre à partager, un résultat à atteindre : vous choisissez ce qui précède un rendez-vous ou une proposition, et chaque recruteur suit vos étapes.'
 			}
 		},
 		/**
@@ -282,7 +289,7 @@ export const m = defineMessages({
 		 * Backed by: the Privacy policy (#summary and #tracking: no advertising, no analytics, no sale
 		 * of data; #rights: a copy, and the data as JSON on request) and DELETE /me
 		 * (server/services/accountDeletion.ts: the portfolio, the journey, the perfect job, the
-		 * calendar's settings and grant)
+		 * proposals, the calendar's settings and grant)
 		 */
 		data: {
 			title: { en: 'Your data stays yours', fr: 'Vos données restent les vôtres' },
@@ -448,12 +455,16 @@ export const m = defineMessages({
 				fr: 'Importez votre CV en PDF et relisez les brouillons, ou rédigez vos expériences vous-même.'
 			}
 		},
-		/** Backed by: the admin's "Get started" tab (client/src/lib/components/admin/StartTab.svelte) */
+		/**
+		 * Backed by: the admin's "Get started" tab (client/src/lib/components/admin/StartTab.svelte).
+		 * "If you like": without a calendar, recruiters send a proposal (`submit` of
+		 * server/services/workflowSteps/meeting.ts)
+		 */
 		terms: {
 			title: { en: 'Set your terms', fr: 'Fixez vos conditions' },
 			text: {
-				en: 'Say what you want in a job, choose the steps recruiters go through and open your calendar, then copy your link.',
-				fr: "Dites ce que vous voulez d'un poste, choisissez les étapes que suivent les recruteurs et ouvrez votre agenda, puis copiez votre lien."
+				en: 'Say what you want in a job, choose the steps recruiters go through, open your calendar if you like, then copy your link.',
+				fr: "Dites ce que vous voulez d'un poste, choisissez les étapes que suivent les recruteurs, ouvrez votre agenda si vous le souhaitez, puis copiez votre lien."
 			}
 		}
 	},
@@ -505,13 +516,15 @@ export const m = defineMessages({
 		/**
 		 * Backed by: the noindex of every page under [domain] (client/src/lib/robots.ts,
 		 * client/src/hooks.server.ts, PortfolioHead.svelte) and of every API answer (server/app.ts);
-		 * the owner's email only in the invitation of a meeting booked (POST /appointments/book)
+		 * the owner's email only in the invitation of a meeting booked (POST /appointments/book): what
+		 * a proposal's sender reads never has it (server/services/workflowSteps/meeting.ts), an answer
+		 * comes from the owner's own mailbox
 		 */
 		visibility: {
 			question: { en: 'Who can see my portfolio?', fr: 'Qui peut voir mon portfolio ?' },
 			answer: {
-				en: 'Anyone with its address can open it. We ask search engines not to list it, and the main ones, such as Google and Bing, do as asked (a page they had already listed can take a few weeks to disappear). It is public all the same, and an address can be passed on: write only what you want to be public. Your email address is not shown on it, but someone who books a meeting with you sees it in the invitation.',
-				fr: "Toute personne qui a son adresse peut l'ouvrir. Nous demandons aux moteurs de recherche de ne pas le référencer, et les principaux, comme Google et Bing, respectent cette demande (une page qu'ils avaient déjà référencée peut mettre quelques semaines à disparaître). Il reste public pour autant, et une adresse peut circuler : n'y écrivez que ce que vous voulez rendre public. Votre adresse e-mail n'y figure pas, mais une personne qui réserve un rendez-vous avec vous la voit dans l'invitation."
+				en: 'Anyone with its address can open it. We ask search engines not to list it, and the main ones, such as Google and Bing, do as asked (a page they had already listed can take a few weeks to disappear). It is public all the same, and an address can be passed on: write only what you want to be public. Your email address is not shown on it: someone who books a meeting with you sees it in the invitation, someone who sends you a proposal, only if you answer them.',
+				fr: "Toute personne qui a son adresse peut l'ouvrir. Nous demandons aux moteurs de recherche de ne pas le référencer, et les principaux, comme Google et Bing, respectent cette demande (une page qu'ils avaient déjà référencée peut mettre quelques semaines à disparaître). Il reste public pour autant, et une adresse peut circuler : n'y écrivez que ce que vous voulez rendre public. Votre adresse e-mail n'y figure pas : une personne qui réserve un rendez-vous avec vous la voit dans l'invitation, une personne qui vous envoie une proposition, seulement si vous lui répondez."
 			}
 		},
 		recruiters: {
@@ -542,7 +555,8 @@ export const m = defineMessages({
 		},
 		/**
 		 * Backed by: MINIMUM_AGE of common/models/legal.ts; the hiring journey (Send your link): the
-		 * meeting step (POST /appointments/book), after the steps the owner adds before it (the
+		 * meeting step (POST /appointments/book, or a proposal: `submit` of
+		 * server/services/workflowSteps/meeting.ts), after the steps the owner adds before it (the
 		 * default journey adds none: DEFAULT_WORKFLOW_STEPS)
 		 */
 		audience: {
@@ -551,8 +565,8 @@ export const m = defineMessages({
 				fr: 'Portfolio est-il réservé aux profils expérimentés ?'
 			},
 			answer: {
-				en: 'No: anyone who can work can use it, for free. It helps most when recruiters already write to you: reply with your link, and they book a call through your page, after the steps you choose to ask for.',
-				fr: "Non : toute personne qui peut travailler peut l'utiliser, gratuitement. Il sert surtout quand des recruteurs vous écrivent déjà : répondez avec votre lien, et ils réservent un appel depuis votre page, après les étapes que vous choisissez de demander."
+				en: 'No: anyone who can work can use it, for free. It helps most when recruiters already write to you: reply with your link, and they book a call or send you a proposal through your page, after the steps you choose to ask for.',
+				fr: "Non : toute personne qui peut travailler peut l'utiliser, gratuitement. Il sert surtout quand des recruteurs vous écrivent déjà : répondez avec votre lien, et ils réservent un appel ou vous envoient une proposition depuis votre page, après les étapes que vous choisissez de demander."
 			}
 		},
 		/**
@@ -574,8 +588,8 @@ export const m = defineMessages({
 			question: { en: 'Can I delete my account?', fr: 'Puis-je supprimer mon compte ?' },
 			/** Backed by: deleteAccount of server/services/accountDeletion.ts (DELETE /me) */
 			everything: {
-				en: 'Yes. Your <account>account page</account> deletes your account and everything tied to it at once: portfolio, hiring journey, perfect job and Google Calendar access. Your address becomes free for someone else.',
-				fr: "Oui. Votre <account>page de compte</account> supprime d'un coup votre compte et tout ce qui y est lié : portfolio, parcours de recrutement, poste idéal et accès à Google Agenda. Votre adresse redevient libre pour quelqu'un d'autre."
+				en: 'Yes. Your <account>account page</account> deletes your account and everything tied to it at once: portfolio, hiring journey, perfect job, proposals sent and received, and Google Calendar access. Your address becomes free for someone else.',
+				fr: "Oui. Votre <account>page de compte</account> supprime d'un coup votre compte et tout ce qui y est lié : portfolio, parcours de recrutement, poste idéal, propositions envoyées et reçues, et accès à Google Agenda. Votre adresse redevient libre pour quelqu'un d'autre."
 			},
 			/**
 			 * Backed by: deleteAccount of server/services/accountDeletion.ts (the bookings made on other
@@ -604,22 +618,22 @@ export const m = defineMessages({
 		},
 		/**
 		 * Backed by: the User model (server/models/database/: the Google id and email), the models
-		 * of each feature (Domain, Experience, PerfectJob, Workflow, AppointmentSchedule...), all
-		 * removed by server/services/accountDeletion.ts; the Privacy policy (#data, #retention,
-		 * #rights)
+		 * of each feature (Domain, Experience, PerfectJob, Workflow, RoleProposal,
+		 * AppointmentSchedule...), all removed by server/services/accountDeletion.ts; the Privacy
+		 * policy (#data, #retention, #rights)
 		 */
 		data: {
 			question: { en: 'Which data do you keep?', fr: 'Quelles données conservez-vous ?' },
 			answer: {
-				en: 'Your Google account id and email address, what you publish, and what the features you use need, such as your criteria, your hiring journey or your meeting settings. The <privacy>privacy policy</privacy> lists everything, how long it is kept, and your rights.',
-				fr: "L'identifiant et l'adresse e-mail de votre compte Google, ce que vous publiez, et ce dont ont besoin les fonctions que vous utilisez, comme vos critères, votre parcours de recrutement ou vos réglages de rendez-vous. La <privacy>politique de confidentialité</privacy> détaille tout, les durées de conservation et vos droits."
+				en: 'Your Google account id and email address, what you publish, and what the features you use need, such as your criteria, your hiring journey, the proposals you receive or your meeting settings. The <privacy>privacy policy</privacy> lists everything, how long it is kept, and your rights.',
+				fr: "L'identifiant et l'adresse e-mail de votre compte Google, ce que vous publiez, et ce dont ont besoin les fonctions que vous utilisez, comme vos critères, votre parcours de recrutement, les propositions que vous recevez ou vos réglages de rendez-vous. La <privacy>politique de confidentialité</privacy> détaille tout, les durées de conservation et vos droits."
 			}
 		}
 	},
 	/**
 	 * Backed by: the résumé import (GET /experiences/import), the admin's Get started tab
-	 * (StartTab.svelte: the perfect job, the steps, the calendar), every one of them changed later
-	 * in its own admin tab
+	 * (StartTab.svelte: the perfect job, the steps, the calendar for who wants one), every one of
+	 * them changed later in its own admin tab
 	 */
 	cta: {
 		title: { en: 'Set your terms once', fr: 'Fixez vos conditions en une fois' },

@@ -3,9 +3,10 @@
 The admin's "Get started" tab: what the owner still has to set before they share their link, as a
 checklist read from GET /me/readiness (services/candidateSetup.ts decides what each item asks):
 their experiences, what they want in a job (the Perfect job tab), the steps recruiters go through,
-the calendar recruiters book in, then the link itself, with a button that copies it (and the Share
-tab's replies and LinkedIn text). Every item
-can wait, and none blocks the others or the link.
+then the link itself, with a button that copies it (and the Share tab's replies and LinkedIn text).
+Every item can wait, and none blocks the others or the link. The calendar, in which recruiters book
+a time, is optional and never counted (unless Google refused its access since): without it they send
+a proposal, which the owner reads on "Proposals received".
 
 The steps can be set here in one click: the gate journey of portfolio-common (journeyTemplate:
 a note, a job, its match against the perfect job, then the meeting), whose note can be changed
@@ -21,6 +22,7 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 	import { resolve } from '$app/paths';
 	import {
 		ArrowRight,
+		CalendarDays,
 		Check,
 		DocumentArrowUp,
 		Eye,
@@ -111,6 +113,8 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 	let items = $derived(readiness ? setupItems(readiness) : []);
 	let progress = $derived(readiness ? setupProgress(readiness) : null);
 	let link = $derived(portfolioLink(page.url.origin, domainName));
+	/** The link's number: after the items that have one or are done (an optional one has neither) */
+	let shareNumber = $derived(items.filter((item) => item.counted || item.done).length + 1);
 
 	// --- The résumé import (GET /experiences/import), offered while there is no experience ----
 	let importStatus = $state.raw<ImportStatus | null>(null);
@@ -217,9 +221,14 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 	}
 
 	// --- What each item says ---------------------------------------------------------------
-	const STATE_TEXT = { done: m.state.done, toDo: m.state.toDo, unavailable: m.state.unavailable };
+	const STATE_TEXT = {
+		done: m.state.done,
+		toDo: m.state.toDo,
+		optional: m.state.optional,
+		unavailable: m.state.unavailable
+	};
 	const itemState = (item: SetupItem) =>
-		!item.counted ? 'unavailable' : item.done ? 'done' : 'toDo';
+		!item.available ? 'unavailable' : item.done ? 'done' : item.counted ? 'toDo' : 'optional';
 
 	const TITLES: Record<SetupItem['id'], string> = {
 		resume: m.resume.title,
@@ -316,7 +325,10 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 			{#each items as item, index (item.id)}
 				{@const state = itemState(item)}
 				<li
-					class="card flex items-start gap-3 border border-surface-200-800 p-4 sm:gap-4 sm:p-5"
+					class={[
+						'card flex items-start gap-3 border p-4 sm:gap-4 sm:p-5',
+						state === 'optional' ? 'border-dashed border-surface-300-700' : 'border-surface-200-800'
+					]}
 					data-item={item.id}
 					data-state={state}
 				>
@@ -325,12 +337,16 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 							'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
 							state === 'done' && 'preset-filled-success-500',
 							state === 'toDo' && 'preset-filled-primary-500',
-							state === 'unavailable' && 'border border-surface-300-700 text-surface-700-300'
+							(state === 'optional' || state === 'unavailable') &&
+								'border border-surface-300-700 text-surface-700-300'
 						]}
 						aria-hidden="true"
 					>
 						{#if state === 'done'}
 							<Check size="16" />
+						{:else if item.id === 'calendar' && state !== 'toDo'}
+							<!-- Not counted: no number of the checklist's -->
+							<CalendarDays size="16" />
 						{:else}
 							{index + 1}
 						{/if}
@@ -342,10 +358,19 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 								<span class="sr-only">({STATE_TEXT[state]})</span>
 							</h3>
 						{:else}
-							<h3 class="font-semibold">
-								{TITLES[item.id]}
-								<span class="sr-only">({STATE_TEXT[state]})</span>
-							</h3>
+							<!-- "Optional" beside the title, under it on a phone, as on the discovery card
+							     below; the title says it to screen readers, as every item's state -->
+							<div
+								class="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
+							>
+								<h3 class="font-semibold">
+									{TITLES[item.id]}
+									<span class="sr-only">({STATE_TEXT[state]})</span>
+								</h3>
+								{#if state === 'optional'}
+									<span class="badge preset-tonal text-xs" aria-hidden="true">{m.optional}</span>
+								{/if}
+							</div>
 						{/if}
 						{#if item.id === 'resume'}
 							{@render resume(readiness, item.done)}
@@ -357,13 +382,7 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 								items.find((other) => other.id === 'calendar')
 							)}
 						{:else}
-							<p class="text-sm text-surface-700-300">{calendarText(readiness, item.done)}</p>
-							{#if item.counted}
-								<button type="button" class={linkButton} onclick={() => openTab('appointments')}>
-									{m.calendar.open}
-									<ArrowRight size="16" aria-hidden="true" />
-								</button>
-							{/if}
+							{@render calendarItem(readiness, item)}
 						{/if}
 					</div>
 				</li>
@@ -376,7 +395,7 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 					class="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary-500 text-sm font-bold text-primary-700-300"
 					aria-hidden="true"
 				>
-					{items.length + 1}
+					{shareNumber}
 				</span>
 				<div class="min-w-0 flex-1 space-y-3">
 					<h3 class="font-semibold">{m.share.title}</h3>
@@ -417,7 +436,7 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 						class="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
 					>
 						<h3 class="font-semibold" id="{uid}-discovery">{m.discovery.title}</h3>
-						<span class="badge preset-tonal text-xs">{m.discovery.optional}</span>
+						<span class="badge preset-tonal text-xs">{m.optional}</span>
 					</div>
 					<p class="text-sm text-surface-700-300">{discoveryText(discovery)}</p>
 					<div class="flex flex-wrap gap-2">
@@ -515,8 +534,37 @@ checklist that could not be read again stays, said to be out of date, with "Try 
 {/snippet}
 
 <!--
+The calendar: what it adds (a time booked where it is free), what recruiters do without it, which
+their steps must let them reach (a proposal is sent on the meeting step too), and that matching asks
+for it, while it is available
+-->
+{#snippet calendarItem(readiness: Readiness, item: SetupItem)}
+	<p class="text-sm text-surface-700-300">{calendarText(readiness, item.done)}</p>
+	{#if !item.done && readiness.journey.meeting}
+		<p class="text-sm text-surface-700-300">
+			<Rich text={m.calendar.without}>
+				{#snippet proposals(text)}<a
+						class="link-text"
+						href={resolve('/(app)/opportunities/received')}>{text}</a
+					>{/snippet}
+			</Rich>
+		</p>
+	{/if}
+	{#if discovery && item.available && !item.done}
+		<p class="text-sm font-medium">{m.calendar.needed}</p>
+	{/if}
+	{#if item.available}
+		<button type="button" class={linkButton} onclick={() => openTab('appointments')}>
+			{m.calendar.open}
+			<ArrowRight size="16" aria-hidden="true" />
+		</button>
+	{/if}
+{/snippet}
+
+<!--
 The steps: what they ask before the meeting when they lead to one (the default journey too), that
-nobody books before the calendar is open, and the gate journey while it is not theirs
+recruiters send a proposal without a time while the calendar is not open, and the gate journey while
+it is not theirs
 -->
 {#snippet journey(readiness: Readiness, calendar: SetupItem | undefined)}
 	{@const { saved, blocked, meeting, gate, types } = readiness.journey}
@@ -535,8 +583,8 @@ nobody books before the calendar is open, and the gate journey while it is not t
 		{:else}
 			{journeySummary(types.map((type) => ({ type })))}
 		{/if}
-		<!-- Nobody books before the calendar is open (on a site that takes calendars at all) -->
-		{#if leadsToMeeting && calendar?.counted && !calendar.done}
+		<!-- No time to book until the calendar is open (on a site that takes calendars at all) -->
+		{#if leadsToMeeting && calendar?.available && !calendar.done}
 			{saved && !meetingAlone ? m.journey.calendarFirstSteps : m.journey.calendarFirst}
 		{/if}
 		{#if leadsToMeeting && !gate}

@@ -9,7 +9,8 @@ import {
 	WORKING_TIME_ARRANGEMENTS,
 	WORK_MODES,
 	changedLockedFields,
-	getLocale
+	getLocale,
+	type JobStatus
 } from 'portfolio-common';
 import {
 	LOCKED_FORM_FIELDS,
@@ -144,16 +145,21 @@ export const hasPendingText = (pending: PendingListText | undefined): boolean =>
 
 /**
  * A stored editor draft: the form, the signature of the form it started from, the text typed in
- * the lists and not added yet, and, for a new posting, the choice of proposing it to candidates
- * once created open (matching: not part of the posting, POST /jobs's `matching`), stored only when
- * the recruiter changed it, with the default it was changed from (`matchingDefault`): a job written
- * from a candidate's page for recruiters starts unticked, from the dashboard ticked, and both share
- * the draft of a new posting, so a choice comes back only under the default it was made against
+ * the lists and not added yet, and, for a new posting:
+ * - whether the recruiter chose its status (`statusChosen`): a job written from a candidate's page
+ *   for recruiters starts open, from the dashboard as a draft, and both share the draft of a new
+ *   posting, so a status nobody chose is the one the editor starts with where the draft comes back.
+ *   A draft kept before this was stored started as a draft: another status is one chosen;
+ * - the choice of proposing it to candidates once created open (matching: not part of the posting,
+ *   POST /jobs's `matching`), stored only when the recruiter changed it, with the default it was
+ *   changed from (`matchingDefault`): from a candidate's page it starts unticked, from the dashboard
+ *   ticked, so a choice comes back only under the default it was made against
  */
 export type StoredJobDraft = {
 	form: JobForm;
 	basis?: string;
 	pending?: PendingListText;
+	statusChosen?: boolean;
 	matching?: boolean;
 	matchingDefault?: boolean;
 };
@@ -243,6 +249,7 @@ export function loadJobDraft(
 		form,
 		basis: typeof stored.basis === 'string' ? stored.basis : undefined,
 		...(hasPendingText(pending) ? { pending } : {}),
+		...(typeof stored.statusChosen === 'boolean' ? { statusChosen: stored.statusChosen } : {}),
 		...(typeof stored.matching === 'boolean' && typeof stored.matchingDefault === 'boolean'
 			? { matching: stored.matching, matchingDefault: stored.matchingDefault }
 			: {})
@@ -281,9 +288,15 @@ export function clearJobDraft(
  * names them and `typedDraft` is the draft as it was stored, which the editor keeps in this browser
  * (withHeldTerms) until the recruiter duplicates the posting with them or discards them.
  *
- * `basis` is the signature of the baseline. `draftBasis` is the basis to store with the draft
- * from now on: the baseline's, except for a stale draft, which keeps its own so that the warning
- * stays until the recruiter saves or discards it. `pending` is the text typed in the lists and not
+ * `status` (a new posting): the status it starts with, whatever it starts from (open, from a
+ * candidate's page for recruiters: only an open job can be shared there); the import's, or a draft,
+ * without it. It is the baseline's, so a form nobody touched is no change, and a restored draft
+ * takes it too unless the recruiter chose another (`statusChosen`, said again in the answer).
+ *
+ * `basis` is the signature of the baseline, before `status`: an import's draft comes back wherever
+ * the import is opened from. `draftBasis` is the basis to store with the draft from now on: the
+ * baseline's, except for a stale draft, which keeps its own so that the warning stays until the
+ * recruiter saves or discards it. `pending` is the text typed in the lists and not
  * added yet: the restored draft's (a draft of such text alone is restored too), else none.
  *
  * `matching` (a new posting, while matching is offered): whether it is to be proposed to candidates
@@ -298,6 +311,7 @@ export function startingJobForms(
 		imported,
 		duplicate,
 		locked = false,
+		status,
 		matching
 	}: {
 		job?: JobPostingLike | null;
@@ -305,6 +319,8 @@ export function startingJobForms(
 		/** With the day it was opened, if it was: a copy of an opened posting starts capped */
 		duplicate?: (JobPostingLike & { publishedAt?: Date | string | null }) | null;
 		locked?: boolean;
+		/** A new posting: the status it starts with, in place of its start's (a draft) */
+		status?: JobStatus;
 		/** A new posting, while matching is offered: whether it is proposed to candidates by default */
 		matching?: boolean;
 	},
@@ -320,21 +336,31 @@ export function startingJobForms(
 	capped: boolean;
 	droppedTerms: JobFormField[];
 	typedDraft?: StoredJobDraft;
+	/** Whether the status of the form is one the recruiter chose (a restored draft's) */
+	statusChosen: boolean;
 	/** Whether it is proposed to candidates (the draft's choice, else `matching`); undefined when not offered */
 	matching?: boolean;
 } {
 	const opened = job && locked ? openedJobForm(job) : undefined;
 	const capped = opened?.capped ?? false;
-	const baseline = job
+	const source = job
 		? (opened?.form ?? jobToForm(job))
 		: imported
 			? (importedForm(imported) ?? emptyJobForm())
 			: duplicate
 				? duplicateJobForm(duplicate)
 				: emptyJobForm();
-	const basis = draftBasis(baseline);
+	const basis = draftBasis(source);
+	const baseline = !job && status ? { ...source, status } : source;
 	const stored = readDraft();
-	const draft = stored && opened ? withPostingTerms(stored, baseline) : stored;
+	const statusChosen =
+		!job && !!stored && (stored.statusChosen ?? stored.form.status !== emptyJobForm().status);
+	const draft =
+		stored && opened
+			? withPostingTerms(stored, baseline)
+			: stored && !job && !statusChosen
+				? { ...stored, form: { ...stored.form, status: baseline.status } }
+				: stored;
 	const droppedTerms = stored && opened ? droppedTermsOf(stored, baseline) : [];
 	const dropped = droppedTerms.length > 0 ? { droppedTerms, typedDraft: stored } : { droppedTerms };
 	const sameStart = !!job || !imported || draft?.basis === basis;
@@ -362,6 +388,7 @@ export function startingJobForms(
 			pending: { ...emptyPendingText(), ...draft.pending },
 			capped,
 			...dropped,
+			statusChosen,
 			...(offered ? { matching: draftMatching ?? matching } : {})
 		};
 	}
@@ -375,6 +402,7 @@ export function startingJobForms(
 		pending: emptyPendingText(),
 		capped,
 		...dropped,
+		statusChosen: false,
 		...(offered ? { matching } : {})
 	};
 }

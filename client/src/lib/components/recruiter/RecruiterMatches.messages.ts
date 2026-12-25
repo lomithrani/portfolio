@@ -37,16 +37,16 @@ export const m = defineMessages({
 		notRevealed: { en: 'Portfolio not available', fr: 'Portfolio indisponible' },
 		/** While it lasts, revealed: how a meeting is booked (no email is sent) */
 		next: {
-			en: 'To book a meeting, go through the steps of their page for recruiters: it holds your job.',
-			fr: 'Pour réserver un rendez-vous, passez par les étapes de sa page recruteurs : elle retient votre offre.'
+			en: 'To book a meeting or send your proposal, go through the steps of their page for recruiters: it holds your job.',
+			fr: 'Pour réserver un rendez-vous ou envoyer votre proposition, passez par les étapes de sa page recruteurs : elle retient votre offre.'
 		},
 		/**
 		 * While it lasts, revealed, its job on hold. Backed by: server/services/workflowSteps/job.ts
 		 * matchedJob (the step holds the job while it is open; no other job while it lasts)
 		 */
 		onHold: {
-			en: 'Your job is on hold: their page for recruiters holds it again once you open it again, and a meeting is booked from there.',
-			fr: 'Votre offre est en pause : sa page recruteurs la retient de nouveau dès que vous la rouvrez, et un rendez-vous se réserve de là.'
+			en: 'Your job is on hold: their page for recruiters holds it again once you open it again, and you book a meeting or send your proposal from there.',
+			fr: "Votre offre est en pause : sa page recruteurs la retient de nouveau dès que vous la rouvrez, et c'est de là que vous réservez un rendez-vous ou envoyez votre proposition."
 		},
 		pageForRecruiters: { en: 'Go to their page for recruiters', fr: 'Aller à sa page recruteurs' },
 		portfolio: { en: 'See their portfolio', fr: 'Voir son portfolio' },
@@ -59,8 +59,8 @@ export const m = defineMessages({
 		title: { en: 'End this mutual interest?', fr: 'Mettre fin à cet intérêt réciproque ?' },
 		/** Backed by: server/services/matches.ts endMatch (what it stored in the journey goes: dropHandOffs) */
 		description: {
-			en: "The candidate's page for recruiters will no longer hold your job for you: to book a meeting, you would go through its steps as anyone does. You cannot undo this.",
-			fr: "La page recruteurs du candidat ne retiendra plus votre offre pour vous : pour réserver un rendez-vous, vous passeriez par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
+			en: "The candidate's page for recruiters will no longer hold your job for you: to book a meeting or send your proposal, you would go through its steps as anyone does. You cannot undo this.",
+			fr: "La page recruteurs du candidat ne retiendra plus votre offre pour vous : pour réserver un rendez-vous ou envoyer votre proposition, vous passeriez par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
 		},
 		confirm: { en: 'End it', fr: 'Y mettre fin' },
 		busy: { en: 'Ending…', fr: 'Fin en cours…' },

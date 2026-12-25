@@ -67,6 +67,14 @@ export const m = defineMessages({
 		en: 'Connect your Google Calendar so visitors can book meetings on your available time slots. The app will check your calendar for conflicts and create events automatically.',
 		fr: "Connectez votre Google Agenda pour que les visiteurs puissent réserver un rendez-vous sur vos créneaux disponibles. L'application vérifie les conflits dans votre agenda et crée les événements automatiquement."
 	},
+	/**
+	 * After connectionIntro, connected or not. Backed by: server/services/workflowSteps/meeting.ts and
+	 * server/services/roleProposals.ts (a proposal needs no calendar)
+	 */
+	calendarOptional: {
+		en: 'This is optional: when your steps end with a meeting, recruiters can send you their proposal there without booking a time, calendar connected or not. You read what they send on your page <proposals>Proposals received</proposals>.',
+		fr: "C'est facultatif : quand vos étapes se terminent par un rendez-vous, les recruteurs peuvent vous y envoyer leur proposition sans réserver de créneau, que votre agenda soit connecté ou non. Vous lisez ce qu'ils envoient sur votre page <proposals>Propositions reçues</proposals>."
+	},
 	checkingConnection: { en: 'Checking connection...', fr: 'Vérification de la connexion…' },
 	notConfigured: {
 		en: 'Google Calendar is not configured on the server: set its <code>GOOGLE_CLIENT_SECRET</code> to enable appointments.',
@@ -90,9 +98,11 @@ export const m = defineMessages({
 		fr: "Vous êtes visible des recruteurs : si vous déconnectez votre agenda, ou ne laissez aucun type de rendez-vous activé avec des horaires, vous ne le serez plus jusqu'à ce que votre agenda soit connecté et qu'un type de rendez-vous soit activé avec des horaires."
 	},
 	accessRefused: {
-		en: "Google no longer accepts this app's access to your calendar: it was revoked or has expired. Visitors cannot book meetings until you reconnect.",
-		fr: "Google n'accepte plus l'accès de cette application à votre agenda : il a été révoqué ou a expiré. Les visiteurs ne peuvent plus réserver de rendez-vous tant que vous ne l'avez pas reconnecté."
+		en: "Google no longer accepts this app's access to your calendar: it was revoked or has expired. Visitors cannot book meetings until you reconnect; when your steps end with a meeting, recruiters can still send you their proposal there.",
+		fr: "Google n'accepte plus l'accès de cette application à votre agenda : il a été révoqué ou a expiré. Les visiteurs ne peuvent plus réserver de rendez-vous tant que vous ne l'avez pas reconnecté ; quand vos étapes se terminent par un rendez-vous, les recruteurs peuvent toujours vous y envoyer leur proposition."
 	},
+	/** Google refused the access: the owner leaves it so (the disconnection forgets it was ever given) */
+	goWithout: { en: 'Go on without a calendar', fr: 'Continuer sans agenda' },
 	connecting: { en: 'Connecting...', fr: 'Connexion…' },
 	reconnect: { en: 'Reconnect Google Calendar', fr: 'Reconnecter Google Agenda' },
 	connect: { en: 'Connect Google Calendar', fr: 'Connecter Google Agenda' },

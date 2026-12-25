@@ -149,8 +149,8 @@ export const m = defineMessages({
 		 * whether or not that journey still has a job step)
 		 */
 		intro: {
-			en: 'When you and a recruiter are both interested in one of their jobs, it shows here. To book a meeting with you, the recruiter goes through the steps of your page for recruiters.',
-			fr: "Quand un recruteur et vous avez un intérêt réciproque pour l'une de ses offres, elle apparaît ici. Pour réserver un rendez-vous avec vous, le recruteur passe par les étapes de votre page recruteurs."
+			en: 'When you and a recruiter are both interested in one of their jobs, it shows here. To book a meeting with you or send you their proposal, the recruiter goes through the steps of your page for recruiters.',
+			fr: "Quand un recruteur et vous avez un intérêt réciproque pour l'une de ses offres, elle apparaît ici. Pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, le recruteur passe par les étapes de votre page recruteurs."
 		},
 		empty: {
 			title: { en: 'No mutual interest yet', fr: 'Aucun intérêt réciproque pour le moment' },

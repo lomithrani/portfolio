@@ -59,6 +59,7 @@ import { listBookedMeetings } from '../services/bookedMeetings'
 import { clientAddress } from '../services/clientAddress'
 import { logger } from '../services/logger'
 import { sessionUserId } from '../services/session'
+import { bookingFields } from '../services/workflowSteps/meeting'
 import { journeySteps, openStepOfType, recordStepData } from '../services/workflows'
 import {
   computeAvailableSlotsByDate,
@@ -484,11 +485,13 @@ const appointmentsPublic = new Elysia()
       }
       await confirmBooking(bookingId, event.id, event.hangoutLink)
       // The meeting is booked whatever happens to this record: never answered as a failure
-      await recordStepData(schedule.user, visitorId, step.stepId, { bookedAt: new Date() }).catch((error: unknown) => {
-        logger.error('Could not record a booking in the hiring journey', {
-          errorName: error instanceof Error ? error.name : typeof error
+      if (step.context) {
+        await recordStepData(schedule.user, visitorId, step.stepId, bookingFields(step.context)).catch((error: unknown) => {
+          logger.error('Could not record a booking in the hiring journey', {
+            errorName: error instanceof Error ? error.name : typeof error
+          })
         })
-      })
+      }
 
       return {
         booked: true,

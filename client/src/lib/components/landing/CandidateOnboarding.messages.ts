@@ -165,25 +165,29 @@ export const m = defineMessages({
 				`${count} ${plural(count, 'expérience', 'expériences')} sur votre portfolio.`
 		}
 	},
-	/** Step 4: what the owner wants, their steps and their calendar, set in the admin's "Get started" */
+	/**
+	 * Step 4: what the owner wants and their steps, and their calendar if they like (never counted),
+	 * set in the admin's "Get started"
+	 */
 	terms: {
 		title: { en: 'Set your terms', fr: 'Fixer vos conditions' },
 		upcoming: {
-			en: 'Say what you want, choose your steps and open your calendar.',
-			fr: 'Dites ce que vous voulez, choisissez vos étapes et ouvrez votre agenda.'
+			en: 'Say what you want and choose the steps recruiters go through.',
+			fr: 'Dites ce que vous voulez et choisissez les étapes que suivent les recruteurs.'
 		},
 		/**
 		 * Backed by: server/services/workflowSteps/jobMatch.ts (a visitor's view: their score, the
 		 * step's minimum and, with showDetails, each criterion's name and outcome, never what is
 		 * asked; a job is scored only by that step, which the default journey has not),
-		 * server/plugins/perfectJob.ts (the perfect job is read by its owner only)
+		 * server/plugins/perfectJob.ts (the perfect job is read by its owner only),
+		 * services/candidateSetup.ts (the calendar is optional: a proposal can be sent without it)
 		 */
 		intro: {
-			en: 'Say what you want in a job, choose the steps recruiters go through, and open your calendar. Recruiters never see what you ask for: only how their job does against your criteria, and the minimum you set, when your steps score it.',
-			fr: "Dites ce que vous voulez d'un poste, choisissez les étapes que suivent les recruteurs et ouvrez votre agenda. Les recruteurs ne voient jamais ce que vous demandez : seulement le résultat de leur offre face à vos critères, et le minimum que vous fixez, lorsque vos étapes la notent."
+			en: 'Say what you want in a job, choose the steps recruiters go through and, if you like, open your calendar. Recruiters never see what you ask for: only how their job does against your criteria, and the minimum you set, when your steps score it.',
+			fr: "Dites ce que vous voulez d'un poste, choisissez les étapes que suivent les recruteurs et, si vous le souhaitez, ouvrez votre agenda. Les recruteurs ne voient jamais ce que vous demandez : seulement le résultat de leur offre face à vos critères, et le minimum que vous fixez, lorsque vos étapes la notent."
 		},
 		open: { en: 'Set my terms', fr: 'Fixer mes conditions' },
-		/** Next to the button: how many of the three are set */
+		/** Next to the button: how many of them are set */
 		progress: {
 			en: (done: number, total: number) => `${done} of ${total} set`,
 			fr: (done: number, total: number) => `${done} sur ${total} ${plural(done, 'réglé', 'réglés')}`

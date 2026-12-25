@@ -48,9 +48,9 @@ export const m = defineMessages({
 		 */
 		asks: {
 			en: (ownerName: string) =>
-				`Pick one of your open job descriptions, or write a new one (that takes longer). ${ownerName} sees it in the meeting invitation.`,
+				`Pick one of your open job descriptions, or write a new one (that takes longer). ${ownerName} gets it once you complete the last step.`,
 			fr: (ownerName: string) =>
-				`Choisissez l'une de vos offres d'emploi ouvertes, ou rédigez-en une nouvelle (cela prend plus de temps). ${ownerName} la voit dans l'invitation au rendez-vous.`
+				`Choisissez l'une de vos offres d'emploi ouvertes, ou rédigez-en une nouvelle (cela prend plus de temps). ${ownerName} la reçoit une fois la dernière étape terminée.`
 		},
 		jobsFailed: {
 			en: 'Could not load your job descriptions.',
@@ -97,9 +97,9 @@ export const m = defineMessages({
 		/** Under the jobs to pick: the owner reads the version shared, not later edits */
 		ownerSees: {
 			en: (ownerName: string) =>
-				`${ownerName} reads the job as you share it now, linked in the meeting invitation. If you edit it later, you can share the new version here.`,
+				`${ownerName} reads the job as you share it now, once you complete the last step. If you edit it later, you can share the new version here.`,
 			fr: (ownerName: string) =>
-				`${ownerName} lit l'offre telle que vous la partagez maintenant, dont le lien figure dans l'invitation au rendez-vous. Si vous la modifiez ensuite, vous pourrez partager la nouvelle version ici.`
+				`${ownerName} lira l'offre telle que vous la partagez maintenant, une fois la dernière étape terminée. Si vous la modifiez ensuite, vous pourrez partager la nouvelle version ici.`
 		},
 		/**
 		 * Above the jobs to pick, once one is shared. Where the values go, each rendered by its own
@@ -110,6 +110,11 @@ export const m = defineMessages({
 		sharedOn: {
 			en: 'You shared <job></job> on <time></time>: <owner></owner> reads that version.',
 			fr: 'Vous avez partagé <job></job> le <time></time> : <owner></owner> lit cette version.'
+		},
+		/** The same, while nothing gave it to the owner yet (no meeting booked, no proposal sent) */
+		sharedNotSent: {
+			en: 'You shared <job></job> on <time></time>: <owner></owner> reads that version once you complete the last step.',
+			fr: 'Vous avez partagé <job></job> le <time></time> : <owner></owner> lira cette version une fois la dernière étape terminée.'
 		},
 		/**
 		 * The posting differs from the version shared. A posting shared was opened, so its terms are
@@ -127,17 +132,18 @@ export const m = defineMessages({
 		 * owner said yes to; `<owner></owner>` the portfolio's name; `<time></time>` '20 Nov 2026'.
 		 * Never a bare "match" (it names the score). Backed by: server/services/workflowSteps/job.ts
 		 * (the job of the mutual interest, `matched`; the version said yes to in the invitation,
-		 * mutualInterestLines; 409 JOB_OF_MUTUAL_INTEREST for another job)
+		 * mutualInterestLines, and in a proposal, heldPosting of meeting.ts; 409 JOB_OF_MUTUAL_INTEREST
+		 * for another job)
 		 */
 		matched: {
 			holds: {
-				en: 'You and <owner></owner> are both interested in <job></job> (since <time></time>): <owner></owner> reads the version they said yes to, linked in the meeting invitation.',
-				fr: "Depuis le <time></time>, l'intérêt est réciproque entre <owner></owner> et vous pour <job></job> : <owner></owner> lit la version sur laquelle il porte, dont le lien figure dans l'invitation au rendez-vous."
+				en: 'You and <owner></owner> are both interested in <job></job> (since <time></time>): <owner></owner> reads the version they said yes to, linked in the meeting invitation or in your proposal.',
+				fr: "Depuis le <time></time>, l'intérêt est réciproque entre <owner></owner> et vous pour <job></job> : <owner></owner> lit la version sur laquelle il porte, dont le lien figure dans l'invitation au rendez-vous ou dans votre proposition."
 			},
 			/** The same, when the day both became interested is not known (a date that does not read) */
 			holdsUndated: {
-				en: 'You and <owner></owner> are both interested in <job></job>: <owner></owner> reads the version they said yes to, linked in the meeting invitation.',
-				fr: "L'intérêt est réciproque entre <owner></owner> et vous pour <job></job> : <owner></owner> lit la version sur laquelle il porte, dont le lien figure dans l'invitation au rendez-vous."
+				en: 'You and <owner></owner> are both interested in <job></job>: <owner></owner> reads the version they said yes to, linked in the meeting invitation or in your proposal.',
+				fr: "L'intérêt est réciproque entre <owner></owner> et vous pour <job></job> : <owner></owner> lit la version sur laquelle il porte, dont le lien figure dans l'invitation au rendez-vous ou dans votre proposition."
 			},
 			noOther: {
 				en: 'This step holds that job while your mutual interest lasts: you cannot share another here.',
@@ -322,42 +328,202 @@ export const m = defineMessages({
 	},
 
 	meeting: {
-		booked: {
-			en: 'You booked a meeting. You can book another slot.',
-			fr: 'Vous avez réservé un rendez-vous. Vous pouvez réserver un autre créneau.'
-		},
-		ask: { en: 'Pick a time slot that suits you.', fr: 'Choisissez un créneau qui vous convient.' },
 		/** What the step asks, before the visitor starts ("Before you start") */
 		asks: {
-			en: 'Pick a time slot, then give your name and email address.',
-			fr: 'Choisissez un créneau, puis indiquez votre nom et votre adresse e-mail.'
+			en: 'Pick a time slot and give your name and email address, or send your proposal without one.',
+			fr: 'Choisissez un créneau et indiquez votre nom et votre adresse e-mail, ou envoyez votre proposition sans créneau.'
 		},
 		/** What the Hire page says under its title when the journey leads to a meeting (StepGoal) */
 		goal: {
 			alone: {
-				en: "Pick a time slot that suits you — you'll receive a calendar invitation by email.",
-				fr: 'Choisissez un créneau qui vous convient : vous recevrez une invitation par e-mail.'
+				en: 'Pick a time slot that suits you, or send your proposal without one.',
+				fr: 'Choisissez un créneau qui vous convient, ou envoyez votre proposition sans créneau.'
 			},
 			after: {
-				en: "Then pick a time slot: you'll receive a calendar invitation by email.",
-				fr: 'Choisissez ensuite un créneau : vous recevrez une invitation par e-mail.'
+				en: 'Then pick a time slot, or send your proposal without one.',
+				fr: 'Choisissez ensuite un créneau, ou envoyez votre proposition sans créneau.'
 			},
 			/**
-			 * What happens once the meeting is booked ("Before you start"), and that the owner learns who
-			 * the recruiter is only then.
+			 * What happens once a meeting is booked or a proposal sent ("Before you start"), and that the
+			 * owner learns who the recruiter is only then.
 			 * Backed by: POST /appointments/book (server/plugins/appointments.ts), which invites the name
 			 * and address typed in the booking form and puts the job picked in the invitation
-			 * (`describe` of server/services/workflowSteps/job.ts); before it, nothing shows the owner
-			 * who went through their steps: no route lists a journey's visitors (WorkflowInstance is read
-			 * only for the visitor's own progress, server/services/workflows.ts), and a posting's DTO
-			 * never names its recruiter (server/services/jobPostings.ts)
+			 * (`describe` of server/services/workflowSteps/job.ts); the submit of the meeting step
+			 * (server/services/workflowSteps/meeting.ts), which keeps the name typed and the job, read
+			 * with the account's address on the owner's page (GET /proposals); before either, nothing
+			 * shows the owner who went through their steps: no route lists a journey's visitors
+			 * (WorkflowInstance is read only for the visitor's own progress,
+			 * server/services/workflows.ts), and a posting's DTO never names its recruiter
+			 * (server/services/jobPostings.ts)
 			 */
 			next: {
 				en: (ownerName: string) =>
-					`Once you book, you receive a calendar invitation by email, and the meeting goes into ${ownerName}'s calendar: only then do they get your name and email address.`,
+					`Once you book, you receive a calendar invitation by email, and the meeting goes into ${ownerName}'s calendar. If you send your proposal instead, ${ownerName} reads it on Portfolio. Only then do they get your name and email address.`,
 				fr: (ownerName: string) =>
-					`Une fois le créneau réservé, vous recevez une invitation par e-mail, et ${ownerName} retrouve le rendez-vous dans son agenda : ce n'est qu'à ce moment-là que votre nom et votre adresse e-mail lui parviennent.`
+					`Une fois le créneau réservé, vous recevez une invitation par e-mail, et ${ownerName} retrouve le rendez-vous dans son agenda. Si vous envoyez plutôt votre proposition, ${ownerName} la lit sur Portfolio. Ce n'est qu'à ce moment-là que votre nom et votre adresse e-mail lui parviennent.`
 			}
+		},
+		/**
+		 * The same while nobody can book: the owner's calendar has no meeting type, only a proposal is
+		 * left (`closed` of index.ts)
+		 */
+		closed: {
+			/** The step's name, in place of "Book a meeting" */
+			name: { en: 'Send your proposal', fr: 'Envoyer votre proposition' },
+			asks: {
+				en: 'Give your name and a few words, then send.',
+				fr: 'Indiquez votre nom et quelques mots, puis envoyez.'
+			},
+			goal: {
+				alone: {
+					en: 'Send your proposal: your name and a few words about the role.',
+					fr: 'Envoyez votre proposition : votre nom et quelques mots sur le poste.'
+				},
+				after: {
+					en: 'Then send your proposal.',
+					fr: 'Envoyez ensuite votre proposition.'
+				},
+				/** Backed by: as `goal.next` above, for a proposal */
+				next: {
+					en: (ownerName: string) =>
+						`Once you send it, ${ownerName} reads your proposal on Portfolio and can answer you by email: only then do they get your name and email address.`,
+					fr: (ownerName: string) =>
+						`Une fois votre proposition envoyée, ${ownerName} la lit sur Portfolio et peut vous répondre par e-mail : ce n'est qu'à ce moment-là que votre nom et votre adresse e-mail lui parviennent.`
+				}
+			}
+		},
+		/** The two ways to do the step, while the owner's calendar can be booked */
+		ways: {
+			legend: { en: 'How would you like to go on?', fr: 'Comment souhaitez-vous continuer ?' },
+			book: { en: 'Book a time', fr: 'Réserver un créneau' },
+			bookHelp: {
+				en: (ownerName: string) => `A free slot of ${ownerName}'s calendar.`,
+				fr: (ownerName: string) => `Un créneau libre de l'agenda de ${ownerName}.`
+			},
+			send: { en: 'Send my proposal without a time', fr: 'Envoyer ma proposition sans créneau' },
+			sendHelp: {
+				en: 'No time to pick now: you can agree on one later.',
+				fr: 'Aucun horaire à choisir maintenant : vous pourrez en convenir plus tard.'
+			}
+		}
+	},
+
+	/** The proposal of the meeting step (SendProposal.svelte) */
+	proposal: {
+		signIn: {
+			en: (ownerName: string) =>
+				`Sign in to send your proposal: ${ownerName} can answer at your account's email address.`,
+			fr: (ownerName: string) =>
+				`Connectez-vous pour envoyer votre proposition : ${ownerName} pourra répondre à l'adresse e-mail de votre compte.`
+		},
+		/** After signIn: signed out, the page cannot tell. Backed by: the step's view (meeting.ts) */
+		signInAgain: {
+			en: 'Already sent one? Sign in to find it.',
+			fr: 'Vous en avez déjà envoyé une ? Connectez-vous pour la retrouver.'
+		},
+		/**
+		 * What the owner gets. Where the values go, each rendered by its own snippet (what a person typed
+		 * never goes through the tag parser): `<owner></owner>` the portfolio's name; `<job></job>`
+		 * "Senior Engineer · Acme"; `<email></email>` the account's address. Backed by: GET /proposals
+		 * (server/services/roleProposals.ts: the name, the message, the job's version, its score, and the
+		 * sender's address read from their account)
+		 */
+		aboutJob: {
+			en: '<owner></owner> gets <job></job>, your name and your email address, <email></email>.',
+			fr: '<owner></owner> reçoit <job></job>, votre nom et votre adresse e-mail, <email></email>.'
+		},
+		/** The same, on a journey that scores the job */
+		aboutScoredJob: {
+			en: '<owner></owner> gets <job></job> with its score out of 100, your name and your email address, <email></email>.',
+			fr: '<owner></owner> reçoit <job></job> avec sa note sur 100, votre nom et votre adresse e-mail, <email></email>.'
+		},
+		/** The same, on a journey that asked for no job */
+		about: {
+			en: '<owner></owner> gets your message, your name and your email address, <email></email>.',
+			fr: '<owner></owner> reçoit votre message, votre nom et votre adresse e-mail, <email></email>.'
+		},
+		otherAddress: {
+			en: 'Prefer another address? Put it in your message.',
+			fr: 'Vous préférez une autre adresse ? Indiquez-la dans votre message.'
+		},
+		name: { en: 'Your name *', fr: 'Votre nom *' },
+		namePlaceholder: { en: 'Jane Doe', fr: 'Camille Martin' },
+		message: { en: 'Your message *', fr: 'Votre message *' },
+		messageOptional: { en: 'Your message (optional)', fr: 'Votre message (facultatif)' },
+		/** Placeholders: without a job, the message is all the proposal says */
+		messagePlaceholder: {
+			en: 'The role, the company, the pay range, and when you could talk.',
+			fr: "Le poste, l'entreprise, la fourchette de rémunération, et vos disponibilités."
+		},
+		messageJobPlaceholder: {
+			en: 'For example, when you could talk.',
+			fr: 'Par exemple, vos disponibilités pour en parler.'
+		},
+		/** Send was pressed with the age and terms box unticked */
+		tickTheBox: {
+			en: 'Tick the box to confirm your age and accept the terms before you send your proposal.',
+			fr: "Cochez la case pour confirmer votre âge et accepter les conditions avant d'envoyer votre proposition."
+		},
+		send: { en: 'Send my proposal', fr: 'Envoyer ma proposition' },
+		sending: { en: 'Sending…', fr: 'Envoi…' },
+		/** Sent: `<time></time>` '25 Dec 2026' */
+		sent: { en: 'Proposal sent', fr: 'Proposition envoyée' },
+		sentOn: {
+			en: 'Sent on <time></time>: <owner></owner> reads it on Portfolio, and can answer at <email></email>.',
+			fr: 'Envoyée le <time></time> : <owner></owner> la lit sur Portfolio, et peut répondre à <email></email>.'
+		},
+		/** Backed by: server/services/roleProposals.ts (the API sends no email) */
+		noEmail: {
+			en: 'Portfolio sends no email about it: if you are already in touch, let them know it is there.',
+			fr: "Portfolio n'envoie aucun e-mail à ce sujet : si vous êtes déjà en contact, prévenez que votre proposition s'y trouve."
+		},
+		/** The same proposal, changed: it takes the place of the one sent (sendRoleProposal) */
+		change: { en: 'Change it and send it again', fr: "La modifier et l'envoyer de nouveau" },
+		/** Above the form changing a proposal: what is sent takes the place of the one sent on `day` */
+		replaces: {
+			en: (day: string) => `This replaces the proposal you sent on ${day}, its message included.`,
+			fr: (day: string) => `Cet envoi remplace la proposition envoyée le ${day}, message compris.`
+		},
+		/**
+		 * In place of the two above when the one sent was about a job the journey no longer asks for:
+		 * one per job (sendRoleProposal), so nothing takes its place
+		 */
+		another: { en: 'Send another proposal', fr: 'Envoyer une autre proposition' },
+		addsTo: {
+			en: (day: string) =>
+				`This does not replace the proposal you sent on ${day}, which was about a job.`,
+			fr: (day: string) =>
+				`Cet envoi ne remplace pas la proposition envoyée le ${day}, qui portait sur une offre.`
+		},
+		bookToo: { en: 'Book a time too', fr: 'Réserver aussi un créneau' },
+		/**
+		 * The page offered to book, and the owner's calendar turned out to take no bookings: when the
+		 * dates or the times were asked for, or the slot itself
+		 */
+		nothingBooked: {
+			en: (ownerName: string) =>
+				`${ownerName}'s calendar does not take bookings right now: nothing was booked. You can send your proposal instead.`,
+			fr: (ownerName: string) =>
+				`L'agenda de ${ownerName} n'accepte pas de réservations pour le moment : aucun créneau n'a été réservé. Vous pouvez envoyer votre proposition à la place.`
+		},
+		/** The same, to a visitor who had sent their proposal already */
+		nothingBookedSent: {
+			en: (ownerName: string) =>
+				`${ownerName}'s calendar does not take bookings right now: nothing was booked. Your proposal stays sent.`,
+			fr: (ownerName: string) =>
+				`L'agenda de ${ownerName} n'accepte pas de réservations pour le moment : aucun créneau n'a été réservé. Votre proposition reste envoyée.`
+		},
+		/** The same, to a visitor who had booked a meeting before: that one is not in doubt */
+		nothingElseBooked: {
+			en: (ownerName: string) =>
+				`${ownerName}'s calendar does not take bookings right now: no other time was booked. Nothing changes for the meeting you booked before.`,
+			fr: (ownerName: string) =>
+				`L'agenda de ${ownerName} n'accepte pas de réservations pour le moment : aucun autre créneau n'a été réservé. Rien ne change pour le rendez-vous que vous aviez réservé.`
+		},
+		/** The owner's preview: `<received>`: the link to the proposals they received */
+		own: {
+			en: 'Recruiters send you their proposal here: their name, a few words, and the job they shared when your steps ask for one. You read it on your page <received>Proposals received</received>.',
+			fr: "Les recruteurs vous envoient ici leur proposition : leur nom, quelques mots, et l'offre partagée quand vos étapes en demandent une. Vous la lisez sur votre page <received>Propositions reçues</received>."
 		}
 	},
 

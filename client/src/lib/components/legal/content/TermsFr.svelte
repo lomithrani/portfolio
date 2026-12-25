@@ -7,8 +7,8 @@ contenus interdits (offres discriminatoires, mineurs), recruteurs (acceptation �
 l'espace recruteur ; poste réel, rémunération réellement proposée, aucune limite d'âge supérieure,
 droit d'agir pour l'employeur ; l'activité est du placement, L5321-1 : le site met en relation, ne
 prend pas part à l'embauche et ne note que des offres, au regard des critères propres d'un
-candidat), imports, rendez-vous, modération (DSA art. 14, 16, 17), résiliation, responsabilité,
-modifications, droit applicable.
+candidat), imports, rendez-vous et propositions, modération (DSA art. 14, 16, 17), résiliation,
+responsabilité, modifications, droit applicable.
 -->
 <script module lang="ts">
 	import type { LegalSection } from '../legalDocuments.ts';
@@ -22,7 +22,7 @@ modifications, droit applicable.
 		{ id: 'prohibited', title: 'Ce qui est interdit' },
 		{ id: 'recruiters', title: "Offres d'emploi et recruteurs" },
 		{ id: 'imports', title: "Imports de CV et d'offres d'emploi" },
-		{ id: 'meetings', title: 'Parcours de recrutement et rendez-vous' },
+		{ id: 'meetings', title: 'Parcours de recrutement, rendez-vous et propositions' },
 		{ id: 'moderation', title: 'Signalements et modération' },
 		{ id: 'termination', title: 'Suppression du compte, suspension' },
 		{ id: 'liability', title: 'Responsabilité' },
@@ -50,10 +50,10 @@ modifications, droit applicable.
 	Ces conditions d'utilisation fixent les règles entre vous et l'éditeur de {SITE_NAME} (voir les
 	<LegalDocLink doc="notice" {lang}>mentions légales</LegalDocLink>) lorsque vous utilisez le site.
 	Vous les acceptez en cochant la case de confirmation lorsque le site vous le demande (lors de
-	votre inscription depuis la page d'accueil, de la création d'un portfolio ou de l'ouverture de
-	l'espace recruteur), et en utilisant un compte. Il s'agit de la version {LEGAL_VERSION}, en
-	vigueur depuis le {legalLastUpdated(lang)}. La manière dont nous traitons les données personnelles
-	est expliquée dans la
+	votre inscription depuis la page d'accueil, de la création d'un portfolio, de l'ouverture de
+	l'espace recruteur ou de l'envoi d'une proposition), et en utilisant un compte. Il s'agit de la
+	version {LEGAL_VERSION}, en vigueur depuis le {legalLastUpdated(lang)}. La manière dont nous
+	traitons les données personnelles est expliquée dans la
 	<LegalDocLink doc="privacy" {lang}>politique de confidentialité</LegalDocLink>.
 </p>
 
@@ -66,7 +66,7 @@ modifications, droit applicable.
 		avoir au moins <strong>{MINIMUM_AGE} ans</strong> et avoir atteint
 		<strong>l'âge légal minimum pour travailler dans votre pays</strong>, ce que vous confirmez
 		lorsque le site vous le demande (lors de l'inscription depuis la page d'accueil, de la création
-		d'un portfolio ou de l'ouverture de l'espace recruteur) ;
+		d'un portfolio, de l'ouverture de l'espace recruteur ou de l'envoi d'une proposition) ;
 	</li>
 	<li>avoir un compte Google, avec lequel vous vous connectez ;</li>
 	<li>
@@ -83,9 +83,10 @@ modifications, droit applicable.
 <p>
 	{SITE_NAME} permet aux candidats de publier un portfolio de leurs expériences et projets à leur propre
 	adresse, avec une frise chronologique et des filtres par compétence, et de définir un parcours de recrutement
-	que les recruteurs suivent avant de réserver un rendez-vous avec eux. Les recruteurs rédigent des offres
-	d'emploi et en présentent une à un candidat en la choisissant sur la page recruteurs de ce candidat,
-	où son parcours peut la noter au regard du poste qu'il recherche. Le site ne publie pas d'offres d'emploi.
+	que les recruteurs suivent avant de réserver un rendez-vous avec eux ou de leur envoyer une proposition.
+	Les recruteurs rédigent des offres d'emploi et en présentent une à un candidat en la choisissant sur
+	la page recruteurs de ce candidat, où son parcours peut la noter au regard du poste qu'il recherche.
+	Le site ne publie pas d'offres d'emploi.
 </p>
 <p>
 	<strong>Les candidats ne paient jamais</strong> le service : la loi française interdit d'exiger
@@ -122,12 +123,13 @@ modifications, droit applicable.
 <h3 id="content">Vos contenus</h3>
 <p>
 	Vous conservez tous vos droits sur ce que vous mettez sur le site : portfolio, expériences et
-	projets, notes de parcours, offres d'emploi. Vous accordez à l'éditeur une licence gratuite, non
-	exclusive et mondiale pour héberger, stocker, reproduire et afficher ces contenus sur le site, et
-	les montrer aux personnes auxquelles ils sont destinés (un portfolio à toute personne qui a son
-	adresse, une offre d'emploi aux candidats dans le parcours de recrutement desquels elle est
-	choisie), tant qu'ils sont en ligne. La licence prend fin lorsque vous supprimez le contenu ou
-	votre compte.
+	projets, notes de parcours, offres d'emploi, propositions. Vous accordez à l'éditeur une licence
+	gratuite, non exclusive et mondiale pour héberger, stocker, reproduire et afficher ces contenus
+	sur le site, et les montrer aux personnes auxquelles ils sont destinés (un portfolio à toute
+	personne qui a son adresse, une offre d'emploi aux candidats dans le parcours de recrutement
+	desquels elle est choisie, une proposition et l'offre envoyée avec elle au propriétaire du
+	portfolio à qui elle est envoyée), tant qu'ils sont en ligne. La licence prend fin lorsque vous
+	supprimez le contenu ou votre compte.
 </p>
 <p>Vous êtes responsable de vos contenus. En particulier, vous confirmez que :</p>
 <ul>
@@ -185,8 +187,8 @@ modifications, droit applicable.
 		candidats ;
 	</li>
 	<li>
-		envoyer du spam, de la publicité non sollicitée, ou réserver des rendez-vous auxquels vous ne
-		comptez pas vous rendre ;
+		envoyer du spam ou de la publicité non sollicitée, dans une proposition ou autrement, ou
+		réserver des rendez-vous auxquels vous ne comptez pas vous rendre ;
 	</li>
 	<li>
 		collecter des portfolios ou des offres d'emploi par des moyens automatisés (scraping), en dehors
@@ -259,7 +261,7 @@ modifications, droit applicable.
 	fonctionnalité, par exemple pour empêcher les abus.
 </p>
 
-<h3 id="meetings">Parcours de recrutement et rendez-vous</h3>
+<h3 id="meetings">Parcours de recrutement, rendez-vous et propositions</h3>
 <p>
 	Le propriétaire d'un portfolio qui propose des rendez-vous connecte son agenda Google. Lorsqu'un
 	visiteur réserve, son nom, son adresse e-mail et sa note figurent dans l'invitation de l'agenda du
@@ -268,11 +270,22 @@ modifications, droit applicable.
 	données. Les visiteurs ne réservent que des rendez-vous auxquels ils comptent se rendre, et les
 	annulent dans le cas contraire.
 </p>
+<p>
+	Un visiteur connecté peut aussi envoyer au propriétaire une proposition sans réserver de créneau,
+	que celui-ci propose ou non des rendez-vous. Le propriétaire lit, sur le site, le nom et le
+	message que le visiteur a indiqués, l'offre d'emploi qu'il a choisie, le cas échéant, avec sa note
+	lorsque le parcours la note, et l'adresse e-mail du compte du visiteur. Les propriétaires ne
+	doivent utiliser ces informations que pour étudier la proposition, répondre au visiteur et
+	organiser le processus de recrutement qui suit, dans le respect du droit de la protection des
+	données. Nous ne garantissons pas qu'une proposition soit lue ni qu'elle reçoive une réponse. Une
+	proposition est une prise de contact : elle n'est pas un contrat de travail et n'engage aucune des
+	deux parties à en conclure un.
+</p>
 
 <h3 id="moderation">Signalements et modération</h3>
 <p>
-	Nous ne vérifions pas les contenus avant leur publication, et aucun outil automatisé ne les
-	modère. Toute personne peut signaler un contenu qu'elle estime illicite ou contraire à ces
+	Nous ne vérifions pas les contenus avant leur publication ou leur envoi, et aucun outil automatisé
+	ne les modère. Toute personne peut signaler un contenu qu'elle estime illicite ou contraire à ces
 	conditions, comme indiqué dans les
 	<LegalDocLink doc="notice" {lang} hash="report">mentions légales</LegalDocLink>. Une personne
 	examine chaque signalement.
@@ -326,8 +339,9 @@ modifications, droit applicable.
 	Lorsque nous modifions ces conditions de manière importante, nous mettons à jour leur date et leur
 	version, vous en informons sur le site ou par e-mail avant que la modification ne s'applique, et
 	vous demandons d'accepter la nouvelle version lors de votre prochaine inscription ou création d'un
-	portfolio, avant d'utiliser de nouveau l'espace recruteur, ou depuis la page de votre compte. Si
-	vous ne l'acceptez pas, vous pouvez cesser d'utiliser le site et supprimer votre compte.
+	portfolio, avant d'utiliser de nouveau l'espace recruteur ou d'envoyer une proposition, ou depuis
+	la page de votre compte. Si vous ne l'acceptez pas, vous pouvez cesser d'utiliser le site et
+	supprimer votre compte.
 </p>
 
 <h3 id="law">Droit applicable et litiges</h3>

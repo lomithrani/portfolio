@@ -52,6 +52,7 @@ description instead.
 		outdatedShare,
 		pickJobFailure,
 		pickedJob,
+		reachedOwner,
 		requestedJob,
 		sortJobChoices
 	} from '#services/workflow.ts';
@@ -66,7 +67,8 @@ description instead.
 	import { m } from './steps.messages';
 	import type { StepProps } from './types';
 
-	let { step, domainName, ownerName, address, submit, reload, locked }: StepProps = $props();
+	let { step, journey, domainName, ownerName, address, submit, reload, locked }: StepProps =
+		$props();
 
 	const uid = $props.id();
 	const withCredentials = { fetch: { credentials: 'include' } } as const;
@@ -444,7 +446,7 @@ description instead.
 			{@const sharedLine = jobLine(shared)}
 			<div class="space-y-2 rounded-container border border-surface-200-800 p-3 text-sm">
 				<p>
-					<Rich text={m.job.sharedOn}>
+					<Rich text={reachedOwner(journey) ? m.job.sharedOn : m.job.sharedNotSent}>
 						{#snippet job()}{sharedLine}{/snippet}
 						{#snippet time()}<time datetime={isoDate(sharedAt)}>{formatDay(sharedAt)}</time
 							>{/snippet}

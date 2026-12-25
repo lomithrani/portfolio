@@ -73,7 +73,7 @@ const newReadiness = (domain: string | null): Readiness => ({
 	calendar: { configured: true, connected: false, reconnect: false, enabledSchedules: 0 }
 });
 
-/** Everything set up: the gate journey, the pay rated, a calendar to book in */
+/** Everything set up: the gate journey, the pay rated, and a calendar to book in (optional) */
 const readyReadiness = (domain: string): Readiness => ({
 	domain,
 	experiences: 2,
@@ -197,19 +197,21 @@ test.describe('landing page, signed out', () => {
 		await context.close();
 	});
 
-	test('its claims hold for a new portfolio, whose journey is the meeting alone', async ({
+	test('its claims hold for a new portfolio, whose journey is its last step alone', async ({
 		page
 	}) => {
 		await stubGoogle(page);
 		await page.goto('/');
 		// A job is asked for and scored only once the owner adds those steps (DEFAULT_WORKFLOW_STEPS
-		// is the meeting alone): the page says the journey "can", and how
+		// is the last step alone: a meeting or a proposal): the page says the journey "can", and how
 		await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 			'content',
 			/your page can ask for the job first, score it against your expectations, and only then open your calendar\.$/
 		);
 		await expect(page.getByText('Ask for the job first, in one click:')).toBeVisible();
-		await expect(page.getByText('Your portfolio starts with the meeting alone.')).toBeVisible();
+		await expect(
+			page.getByText('Your portfolio starts with the last step alone: a meeting or a proposal.')
+		).toBeVisible();
 		// The steps are the ones the owner asks for: the default journey asks for none before the
 		// meeting, so nothing says every recruiter goes through steps first
 		await expect(
@@ -222,7 +224,7 @@ test.describe('landing page, signed out', () => {
 		// Never an unconditional "recruiters show the pay first", and the range cap as scored (a
 		// posting opened before the cap may state a wider range)
 		await expect(promise('The job first, if you ask')).toContainText(
-			'your page asks recruiters for the job before the meeting'
+			'your page asks recruiters for the job before a meeting or a proposal'
 		);
 		await expect(promise('The job first, if you ask')).toContainText(
 			'it is scored as if its top were at most 1.5 times its bottom'
@@ -249,7 +251,7 @@ test.describe('landing page, signed out', () => {
 			'the link to your page for recruiters reads “Propose a role”, never “Hire me”.'
 		);
 		await expect(answer('Is Portfolio only for senior profiles?')).toContainText(
-			'they book a call through your page, after the steps you choose to ask for.'
+			'they book a call or send you a proposal through your page, after the steps you choose to ask for.'
 		);
 		await expect(answer('How does Portfolio make money?')).toContainText(
 			'Not from you, ever: candidates never pay.'
@@ -258,7 +260,7 @@ test.describe('landing page, signed out', () => {
 			'they will be told first and pay only for what they agreed to'
 		);
 		await expect(answer('Who can see my portfolio?')).toContainText(
-			'Your email address is not shown on it, but someone who books a meeting with you sees it in the invitation.'
+			'Your email address is not shown on it: someone who books a meeting with you sees it in the invitation, someone who sends you a proposal, only if you answer them.'
 		);
 		await expect(answer('What do recruiters see of what I ask for?')).toContainText(
 			'A recruiter who tries several jobs could still guess part of it from the scores.'
@@ -657,7 +659,7 @@ test.describe('landing page, portfolio owner', () => {
 		await stubGoogle(page);
 		await signIn(page, await ownerSession('e2e-owner'));
 		await stubImportStatus(page, { enabled: true, remaining: 2 });
-		// Two experiences and the pay rated: the journey and the calendar are left
+		// Two experiences and the pay rated: the journey is left (the calendar is optional)
 		const started = newReadiness('e2e-owner');
 		started.experiences = 2;
 		started.perfectJob = {
@@ -676,7 +678,7 @@ test.describe('landing page, portfolio owner', () => {
 			'href',
 			'/e2e-owner/admin?tab=start'
 		);
-		await expect(currentStep(page)).toContainText('1 of 3 set');
+		await expect(currentStep(page)).toContainText('1 of 2 set');
 		// The card's subtitle says what is left, and the step promises no more than the code does
 		await expect(card(page).getByText('Set your terms, then share your link.')).toBeVisible();
 		await expect(currentStep(page)).toContainText(
@@ -747,6 +749,28 @@ test.describe('landing page, portfolio owner', () => {
 			'href',
 			'/e2e-owner/admin?tab=start'
 		);
+	});
+
+	test('the link is ready without a calendar, and waits for one Google refused', async ({
+		page
+	}) => {
+		await stubGoogle(page);
+		await signIn(page, await ownerSession('e2e-owner'));
+		await stubImportStatus(page, { enabled: true, remaining: 2 });
+		// On a site that takes calendars, none connected: recruiters send their proposal
+		const setup = readyReadiness('e2e-owner');
+		setup.calendar = { configured: true, connected: false, reconnect: false, enabledSchedules: 0 };
+		await stubReadiness(page, () => setup);
+
+		await gotoHydrated(page, '/');
+		await expect(card(page).getByRole('heading', { name: 'Your link is ready' })).toBeVisible();
+		await expect(card(page).locator('[data-step-state="done"]')).toHaveCount(4);
+
+		// Connected once, refused by Google since: what the owner set up broke, so it counts
+		setup.calendar = { configured: true, connected: false, reconnect: true, enabledSchedules: 1 };
+		await gotoHydrated(page, '/');
+		await expect(currentStep(page)).toContainText('Set your terms');
+		await expect(currentStep(page)).toContainText('2 of 3 set');
 	});
 
 	test('a setup that cannot be read leaves the owner at step 3', async ({ page }) => {
@@ -853,8 +877,8 @@ test.describe('landing page, portfolio owner', () => {
 // changes at its start (a journey that leads to no meeting, a perfect job without criteria, one
 // experience). Its calendar is seeded (a placeholder grant, a meeting type with hours): on an API
 // that takes Google Calendar (GOOGLE_CLIENT_SECRET set, as CI's for matching) the calendar item is
-// counted, and done; on one that does not, it is not counted. No travel time service is asked (no
-// COMMUTE_TIMES: the cities say where the office is).
+// done; on one that does not, it is not available. Optional, it is counted on neither. No travel time
+// service is asked (no COMMUTE_TIMES: the cities say where the office is).
 test.describe('landing page, a portfolio set up for real', () => {
 	test.skip(!JWT_SECRET, 'Set JWT_SECRET to the API’s secret to sign in as the e2e owner');
 
@@ -895,13 +919,14 @@ test.describe('landing page, a portfolio set up for real', () => {
 		await signIn(page, session);
 		await gotoHydrated(page, '/');
 		await expect(currentStep(page)).toContainText('Set your terms');
-		await expect(currentStep(page)).toContainText(calendar ? '1 of 3 set' : '0 of 2 set');
+		await expect(currentStep(page)).toContainText('0 of 2 set');
 
 		// "Get started": the gate in one click, in place of steps that lead to no meeting
 		await card(page).getByRole('link', { name: 'Set my terms' }).click();
 		const checklist = page.getByRole('list', { name: 'Checklist' });
 		const item = (id: string) => checklist.locator(`[data-item="${id}"]`);
 		await expect(item('journey')).toHaveAttribute('data-state', 'toDo');
+		await expect(item('calendar')).toHaveAttribute('data-state', calendar ? 'done' : 'unavailable');
 		await item('journey')
 			.locator('[data-template="gate"]')
 			.getByRole('button', { name: 'Use these steps' })

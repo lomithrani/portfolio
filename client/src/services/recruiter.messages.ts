@@ -48,8 +48,14 @@ export const m = defineMessages({
 		en: (title: string) => `Delete “${title}”?`,
 		fr: (title: string) => `Supprimer « ${title} » ?`
 	},
-	/** What the confirmation says before a posting is deleted */
-	deleteJob: { en: 'This cannot be undone.', fr: 'Cette action est irréversible.' },
+	/**
+	 * What the confirmation says before a posting is deleted: also what stays with the portfolio
+	 * owners it was sent to. Backed by: dropProposedVersions of server/services/roleProposals.ts
+	 */
+	deleteJob: {
+		en: 'This cannot be undone. Any portfolio owner you sent it to with a proposal keeps your name, your email address and your message, not the job description.',
+		fr: "Cette action est irréversible. Tout propriétaire de portfolio à qui vous l'avez envoyée avec une proposition garde votre nom, votre adresse e-mail et votre message, pas l'offre d'emploi."
+	},
 	deleteJobFailed: {
 		en: 'Could not delete it. Try again in a moment.',
 		fr: 'Impossible de la supprimer. Réessayez dans un instant.'

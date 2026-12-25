@@ -10,6 +10,7 @@ import { countFeedRead, proposedJobPosting } from './matchFeeds';
 import type { OpportunityScore } from './matchFeeds';
 import { candidateDecisionOn, mutualInterestOn } from './mutualInterests';
 import type { MutualInterest } from './mutualInterests';
+import { proposedVersion } from './roleProposals';
 import { journeySteps } from './workflows';
 import { jobStep, legacyPick, matchOfShare, pickedJobId, storedShare } from './workflowSteps/job';
 import type { StoredShare } from './workflowSteps/job';
@@ -26,7 +27,9 @@ import type { StoredShare } from './workflowSteps/job';
 //   once shared again), with the posting's status and dates; a pick stored before versions were
 //   kept (legacyPick: the job's id and when, nothing else) shows the posting as it is now, which
 //   invitations sent before link, and a version that no longer checks out shows nothing (the
-//   404 below), as the job step holds nothing with it;
+//   404 below), as the job step holds nothing with it. Or a portfolio owner the recruiter sent a
+//   proposal about it (services/roleProposals.ts: without booking a time): the version sent, by the
+//   same rule as a share, while they keep the proposal; a share the journey still holds comes first;
 // - 'match' (matching, Path 2, while MATCHING is on): the candidate of a mutual interest on the
 //   job, going on or ended (until it expires: services/mutualInterests.ts), whatever the job's
 //   status (its draft is not what they read). They read the version they said yes to, with the
@@ -108,6 +111,12 @@ async function pickOnJourney(
   return picks.some(({ data }) => legacyPick(data)) ? {} : undefined;
 }
 
+/** The version of the posting `jobId` a proposal sent `ownerId` is about, as a share of it */
+async function proposedPick(ownerId: string, jobId: string): Promise<{ share: StoredShare } | undefined> {
+  const sent = await proposedVersion(ownerId, jobId);
+  return sent && { share: { job: sent._id, sharedAt: sent.sharedAt, version: sent.version, posting: sent.posting } };
+}
+
 /**
  * The posting `jobId` as `userId` may read it, and why (JobAccess); 404 (JOB_NOT_FOUND) to anyone
  * else, like an id no posting has
@@ -145,7 +154,11 @@ export async function readableJobPosting(userId: string, jobId: string): Promise
   if (matched && !matched.endedAt) return asMatch(matched);
   // Ended, a share of the job on the journey since is what the owner reads now (the version the
   // invitation of a later meeting names); else what they said yes to, until it expires
-  const pick = job.status === 'draft' ? undefined : await pickOnJourney(userId, job.recruiter, String(job._id));
+  const jobKey = String(job._id);
+  const pick =
+    job.status === 'draft'
+      ? undefined
+      : ((await pickOnJourney(userId, job.recruiter, jobKey)) ?? (await proposedPick(userId, jobKey)));
   if (matched && !pick) return asMatch(matched);
   if (job.status === 'draft') {
     await countRead();

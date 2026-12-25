@@ -268,7 +268,7 @@ describe('MutualInterestPanel', () => {
 		const shown = textOf(html);
 		// How a meeting is booked, never that the portfolio is shown (their answer does not say it)
 		expect(shown).toContain(
-			'The recruiter of Staff Platform Engineer is interested in you too. To book a meeting with you, they go through the steps of your page for recruiters.'
+			'The recruiter of Staff Platform Engineer is interested in you too. To book a meeting with you or send you their proposal, they go through the steps of your page for recruiters.'
 		);
 		expect(shown).not.toMatch(/portfolio/i);
 		expect(html).toContain(`href="/opportunities/${JOB_ID}"`);
@@ -286,13 +286,13 @@ describe('MutualInterestPanel', () => {
 		};
 		const shown = textOf(panel(untitled));
 		expect(shown).toContain(
-			'The recruiter of this job is interested in you too. To book a meeting with you, they go through the steps of your page for recruiters.'
+			'The recruiter of this job is interested in you too. To book a meeting with you or send you their proposal, they go through the steps of your page for recruiters.'
 		);
 		expect(panel(untitled)).not.toContain('/opportunities/');
 		const french = withLocale('fr', () => textOf(panel(untitled)));
 		expect(french).toContain('Intérêt réciproque');
 		expect(french).toContain(
-			"Le recruteur de cette offre s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous, il passe par les étapes de votre page recruteurs."
+			"Le recruteur de cette offre s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, il passe par les étapes de votre page recruteurs."
 		);
 		expect(french).not.toMatch(/de l'offre\s+s'intéresse/);
 	});

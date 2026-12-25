@@ -23,8 +23,8 @@
 // recorded offline: the film shows the commute's outcome only, never a time. Jane's
 // calendar cannot be connected without Google: demo-journey answers the browser's request for her
 // meeting types with one, so the page is the one a candidate whose calendar is open shows (with
-// "Before you start"; without a meeting type it says no meeting is taken online). The film stops at
-// the job match: nothing asks Google for a slot.
+// "Before you start"; without a meeting type it says that recruiters send their proposal). The film
+// stops at the job match: nothing asks Google for a slot, and no proposal is sent.
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

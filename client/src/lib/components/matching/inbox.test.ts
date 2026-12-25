@@ -208,7 +208,9 @@ describe('SharedInterest', () => {
 		expect(shown).not.toContain('Mutual interest ended');
 		expect(shown).toContain('Going on');
 		expect(shown).toContain('Both interested on 20 Nov 2026');
-		expect(shown).toContain('To book a meeting with you, its recruiter goes through the steps');
+		expect(shown).toContain(
+			'To book a meeting with you or send you their proposal, its recruiter goes through the steps'
+		);
 		expect(shown).toContain('End it');
 		expect(shown).not.toMatch(/\bemail\b/i);
 	});

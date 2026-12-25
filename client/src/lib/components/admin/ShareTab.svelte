@@ -4,15 +4,15 @@ The admin's Share tab: the owner's link with a button that copies it, the reply 
 wrote to them and a text for their LinkedIn profile (services/shareKit.ts writes both), in English
 or in French whatever the page's language: the recruiter's, which the owner picks. The reply asks
 the recruiter for the job and its pay range, and says what the owner's journey does with it
-(GET /me/readiness, which the page reads), sending recruiters to the page for recruiters only once
-they can book there (the calendar open, no step that can never be passed). While the readiness
-could not be read, or read again, the texts promise nothing of that page, whatever was read
-before. What the owner asks for (their pay, remote days, places, contracts) goes in the reply only
-once they tick it: then it is filled in from their perfect job (GET /perfect-job, asked when a
-fact is ticked, again once the tab was shown again), and stays theirs to change. The reply ends
-with its closing: the tab asks the owner to add their name (the text carries none). Each text
-that gives only the portfolio says why in its own section. Nothing here is saved or sent
-anywhere: the owner copies what they want.
+(GET /me/readiness, which the page reads), sending recruiters to the page for recruiters unless a
+step there can never be passed; while the calendar is not open, it says they can send a proposal
+there, never that they can book. While the readiness could not be read, or read again, the texts
+promise nothing of that page, whatever was read before. What the owner asks for (their pay, remote
+days, places, contracts) goes in the reply only once they tick it: then it is filled in from their
+perfect job (GET /perfect-job, asked when a fact is ticked, again once the tab was shown again),
+and stays theirs to change. The reply ends with its closing: the tab asks the owner to add their
+name (the text carries none). Each text that gives only the portfolio says why in its own section.
+Nothing here is saved or sent anywhere: the owner copies what they want.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -116,19 +116,13 @@ anywhere: the owner copies what they want.
 	});
 
 	/** What the reply asks, and where: as the journey and the calendar have it */
-	let replyHint = $derived(
-		!journeyKnown
-			? m.reply.asksUnknown
-			: journey.blocked
-				? m.reply.blocked
-				: journey.calendarClosed
-					? readiness?.calendar.configured
-						? m.reply.calendarClosed
-						: m.reply.bookingUnavailable
-					: journey.job
-						? m.reply.asksThere
-						: m.reply.asksBack
-	);
+	let replyHint = $derived.by(() => {
+		if (!journeyKnown) return m.reply.asksUnknown;
+		if (journey.blocked) return m.reply.blocked;
+		if (!journey.job) return journey.meeting ? m.reply.asksBack : m.reply.asksBackPortfolio;
+		if (!journey.calendarClosed) return m.reply.asksThere;
+		return readiness?.calendar.configured ? m.reply.calendarClosed : m.reply.bookingUnavailable;
+	});
 
 	let reply = $derived(replyText(locale, { portfolio, journey, facts }));
 	let linkedIn = $derived(linkedInText(locale, { portfolio, journey }));
@@ -143,13 +137,9 @@ anywhere: the owner copies what they want.
 				? null
 				: journey.blocked
 					? m.linkedIn.portfolioOnly.blocked
-					: journey.calendarClosed
-						? readiness?.calendar.configured
-							? m.linkedIn.portfolioOnly.calendarClosed
-							: m.linkedIn.portfolioOnly.bookingUnavailable
-						: !journey.job && !journey.meeting
-							? m.linkedIn.portfolioOnly.noMeeting
-							: null
+					: !journey.job && !journey.meeting && !journey.calendarClosed
+						? m.linkedIn.portfolioOnly.noMeeting
+						: null
 	);
 
 	// --- The perfect job, read once a fact is ticked -------------------------------------------
@@ -287,24 +277,26 @@ anywhere: the owner copies what they want.
 						{m.reply.changeSteps}
 						<ArrowRight size="16" aria-hidden="true" />
 					</button>
-				{:else if journey.calendarClosed}
-					{#if readiness?.calendar.configured}
-						<button type="button" class={linkButton} onclick={() => openTab('appointments')}>
-							{m.reply.openCalendar}
-							<ArrowRight size="16" aria-hidden="true" />
-						</button>
-					{/if}
 				{:else if !journey.job}
 					<button type="button" class={linkButton} onclick={() => openTab('start')}>
 						{m.reply.setSteps}
 						<ArrowRight size="16" aria-hidden="true" />
 					</button>
-				{:else if journey.nothingToScore}
-					<p class="text-sm text-surface-700-300">{m.reply.nothingToScore}</p>
-					<button type="button" class={linkButton} onclick={() => openTab('perfect-job')}>
-						{m.reply.setPerfectJob}
-						<ArrowRight size="16" aria-hidden="true" />
-					</button>
+				{:else}
+					<!-- Optional: what an open calendar would add to the reply, a meeting to book -->
+					{#if journey.calendarClosed && readiness?.calendar.configured}
+						<button type="button" class={linkButton} onclick={() => openTab('appointments')}>
+							{m.reply.openCalendar}
+							<ArrowRight size="16" aria-hidden="true" />
+						</button>
+					{/if}
+					{#if journey.nothingToScore}
+						<p class="text-sm text-surface-700-300">{m.reply.nothingToScore}</p>
+						<button type="button" class={linkButton} onclick={() => openTab('perfect-job')}>
+							{m.reply.setPerfectJob}
+							<ArrowRight size="16" aria-hidden="true" />
+						</button>
+					{/if}
 				{/if}
 			{/if}
 		</div>

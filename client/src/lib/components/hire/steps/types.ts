@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { Journey, JourneyStep } from '#services/workflow.ts';
+import type { Journey, JourneyStep, NoteState } from '#services/workflow.ts';
 
 // What a step type of the hiring journey is in the client. One entry per type in index.ts, under
 // the name of its manifest in portfolio-common (docs/WORKFLOW_STEPS.md, "Adding a step"). The
@@ -25,10 +25,18 @@ export interface StepProps {
 	submit(input: unknown): Promise<SubmitResult>;
 	/** The journey may be out of date (the owner changed it): the page loads it again */
 	reload(): void;
-	/** The API refused a request of this step with 401 ('signed-out') or 403 ('locked') */
-	locked(reason: 'signed-out' | 'locked'): void;
-	/** The step succeeded without a submit (the meeting was booked) */
-	succeeded(): void;
+	/**
+	 * The API refused a request of this step with 401 ('signed-out'; 'expired' when the session was
+	 * cleared already, by a request of the account's own) or 403 ('locked')
+	 */
+	locked(reason: 'signed-out' | 'expired' | 'locked'): void;
+	/** The step succeeded without a submit (a meeting was booked): `view` is what it now says */
+	succeeded(view: object): void;
+	/**
+	 * The journey shown is anyone signed out's (the server's render) while the browser loads the
+	 * signed-in visitor's own: the step must not act on it, nor say what is or is not done
+	 */
+	provisional: boolean;
 	/**
 	 * Whether the owner's calendar offers a meeting type to book (GET
 	 * /appointments/domains/:domainName/schedules, asked by the server's render and again in the
@@ -64,10 +72,9 @@ export interface StepGoal {
 	/** What happens once the visitor did it ("Before you start", on the Hire page) */
 	next(ownerName: string): string;
 	/**
-	 * The step books a meeting in the owner's calendar: it can be done only while the calendar offers
-	 * a meeting type (`bookable`). Otherwise the Hire page promises nothing of it: its intro says the
-	 * owner takes no meeting requests online, and neither "Before you start" nor the page's
-	 * description says how long the steps take or what happens next
+	 * The step books a meeting in the owner's calendar, or sends them a proposal without one. While
+	 * the calendar offers no meeting type (`bookable` false) only the proposal is left: the Hire page
+	 * then reads what the type says for it (`closed`), so nothing promises a meeting nobody can book
 	 */
 	booking?: true;
 }
@@ -102,8 +109,11 @@ export interface ClientStep {
 	 * get of them on the Hire page); the type's label is used when it has none
 	 */
 	title?(step: { config?: unknown }): string | undefined;
-	/** The line under the step's name for a visitor it is open to: what it asks, or what they did */
-	note(step: JourneyStep, state: 'open' | 'done'): string;
+	/**
+	 * The line under the step's name: what it asks (`open`), or what the visitor did there (`done`;
+	 * `shut`, for an `access` type, when a step before it no longer holds since)
+	 */
+	note(step: JourneyStep, state: NoteState, journey?: Journey): string;
 	/**
 	 * The line under the step's name for a visitor who did not pass it, for a type that can fail
 	 * (the job match: the score, and the one needed); "Not passed." when unset. The step's Visitor
@@ -124,4 +134,12 @@ export interface ClientStep {
 	effort: StepEffort;
 	/** Required for an `access` type (registry.test.ts): what the Hire page says it leads to */
 	goal?: StepGoal;
+	/**
+	 * What the Hire page says of the step in place of the above while nobody can book (`bookable`
+	 * false), for a type that books meetings: `clientStep(type, closed)` applies it. `name`: how
+	 * the step is then called, in place of its type's label
+	 */
+	closed?: { name: string; note: ClientStep['note']; effort: StepEffort; goal: StepGoal };
+	/** How the step is called when it is not by its type's label (`closed`) */
+	name?: string;
 }

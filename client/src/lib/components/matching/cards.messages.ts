@@ -97,21 +97,21 @@ export const m = defineMessages({
 		 */
 		candidate: {
 			en: (title: string) =>
-				`The recruiter of ${title} is interested in you too. To book a meeting with you, they go through the steps of your page for recruiters.`,
+				`The recruiter of ${title} is interested in you too. To book a meeting with you or send you their proposal, they go through the steps of your page for recruiters.`,
 			fr: (title: string) =>
-				`Le recruteur de l'offre ${title} s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous, il passe par les étapes de votre page recruteurs.`
+				`Le recruteur de l'offre ${title} s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, il passe par les étapes de votre page recruteurs.`
 		},
 		/** The same, for a version of the job that no longer reads back (no title to name) */
 		candidateUntitled: {
-			en: 'The recruiter of this job is interested in you too. To book a meeting with you, they go through the steps of your page for recruiters.',
-			fr: "Le recruteur de cette offre s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous, il passe par les étapes de votre page recruteurs."
+			en: 'The recruiter of this job is interested in you too. To book a meeting with you or send you their proposal, they go through the steps of your page for recruiters.',
+			fr: "Le recruteur de cette offre s'intéresse aussi à vous. Pour réserver un rendez-vous avec vous ou vous envoyer sa proposition, il passe par les étapes de votre page recruteurs."
 		},
 		/** To the recruiter, the portfolio revealed: their page for recruiters holds the job */
 		recruiter: {
 			en: (title: string) =>
-				`This candidate is interested in ${title} too. Their portfolio is now shown to you: go through the steps of their page for recruiters, which holds your job, to book a meeting.`,
+				`This candidate is interested in ${title} too. Their portfolio is now shown to you: go through the steps of their page for recruiters, which holds your job, to book a meeting or send your proposal.`,
 			fr: (title: string) =>
-				`Ce candidat s'intéresse aussi à l'offre ${title}. Son portfolio vous est maintenant ouvert : passez par les étapes de sa page recruteurs, qui retient votre offre, pour réserver un rendez-vous.`
+				`Ce candidat s'intéresse aussi à l'offre ${title}. Son portfolio vous est maintenant ouvert : passez par les étapes de sa page recruteurs, qui retient votre offre, pour réserver un rendez-vous ou envoyer votre proposition.`
 		},
 		/** The mutual interest leads nowhere yet (its portfolio is not revealed, or gone) */
 		notRevealed: {

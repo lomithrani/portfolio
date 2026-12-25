@@ -18,7 +18,8 @@ import { m } from './shareKit.messages';
 // (their pay, remote days, places, contracts), which the tab prefills from their perfect job
 // (GET /perfect-job) only once ticked. What a text says of the journey is what the owner's
 // journey does (GET /me/readiness): a reply never promises a step their page does not have, nor a
-// meeting nobody can book yet.
+// meeting nobody can book: while the calendar is not open, recruiters go through the steps all the
+// same and send a proposal there.
 
 // --- The journey -------------------------------------------------------------------------
 
@@ -27,16 +28,16 @@ export interface SharedJourney {
 	/** A job step recruiters can reach: they share the job there, with its pay (every job has one) */
 	job: boolean;
 	/**
-	 * The job is scored against the perfect job, then a meeting can be booked (the gate), and the
-	 * perfect job has a criterion to score it against
+	 * The job is scored against the perfect job before the meeting step (the gate), and the perfect
+	 * job has a criterion to score it against
 	 */
 	scored: boolean;
 	/** It leads to a meeting recruiters can reach and book */
 	meeting: boolean;
 	/**
-	 * The steps lead to a meeting, but nobody can book it yet (the calendar is not open): the texts
-	 * then send recruiters nowhere on the page for recruiters, which would stop them at "No online
-	 * booking" (and a job shared there before a meeting never reaches the owner)
+	 * The steps lead to a meeting, but nobody can book it (the calendar is not open, or the site takes
+	 * none): recruiters send a proposal there instead, which the texts say after a job shared there.
+	 * Without a job step the reply asks for the job itself, and sends nobody to write there as well
 	 */
 	calendarClosed: boolean;
 	/**
@@ -67,15 +68,14 @@ export const sharedJourney = (readiness: Readiness | null): SharedJourney => {
 	if (!readiness) return UNKNOWN_JOURNEY;
 	const { journey, calendar, perfectJob } = readiness;
 	if (journey.blocked) return { ...UNKNOWN_JOURNEY, blocked: true };
-	if (journey.meeting && !calendarOpen(calendar)) {
-		return { ...UNKNOWN_JOURNEY, calendarClosed: true };
-	}
 	const rated = perfectJob.criteria > 0;
+	const open = calendarOpen(calendar);
 	return {
 		...UNKNOWN_JOURNEY,
 		job: journey.types.includes('job'),
 		scored: journey.gate && rated,
-		meeting: journey.meeting,
+		meeting: journey.meeting && open,
+		calendarClosed: journey.meeting && !open,
 		nothingToScore: journey.gate && !rated
 	};
 };
@@ -173,6 +173,16 @@ export interface ShareTextInput {
 }
 
 /**
+ * What follows a job shared on the page for recruiters: its score, where the journey has one, then
+ * a meeting to book or, while nobody can, a proposal to send
+ */
+const afterJob = ({ scored, meeting, calendarClosed }: SharedJourney): string[] => {
+	if (calendarClosed) return [scored ? m.reply.scoredThenSend : m.reply.thenSend];
+	if (scored) return [m.reply.scored];
+	return meeting ? [m.reply.thenBook] : [];
+};
+
+/**
  * The reply to a recruiter's message, in `locale`: it asks for the job and its pay range (on the
  * page for recruiters when it has a job step), says what follows on that page, gives the link,
  * then the facts the owner ticked
@@ -180,10 +190,7 @@ export interface ShareTextInput {
 export const replyText = (locale: Locale, { portfolio, journey, facts = {} }: ShareTextInput) =>
 	withLocale(locale, () => {
 		const ask = journey.job
-			? [
-					m.reply.shareThere,
-					...(journey.scored ? [m.reply.scored] : journey.meeting ? [m.reply.thenBook] : [])
-				]
+			? [m.reply.shareThere, ...afterJob(journey)]
 			: [m.reply.sendIt, journey.meeting ? m.reply.bookThere : m.reply.portfolio];
 		const link = journey.job || journey.meeting ? recruiterPageLink(portfolio) : portfolio;
 		const lines = factLines(facts);
@@ -200,7 +207,8 @@ export const replyText = (locale: Locale, { portfolio, journey, facts = {} }: Sh
 
 /**
  * The LinkedIn text (a profile's About section), in `locale`: how recruiters propose a role on the
- * page for recruiters, then the portfolio. Only the portfolio for a journey that leads nowhere
+ * page for recruiters (whether they can book there or only send their proposal: it says neither),
+ * then the portfolio. Only the portfolio for a journey that leads nowhere
  */
 export const linkedInText = (locale: Locale, { portfolio, journey }: ShareTextInput) =>
 	withLocale(locale, () => {
@@ -209,7 +217,7 @@ export const linkedInText = (locale: Locale, { portfolio, journey }: ShareTextIn
 			? journey.scored
 				? m.linkedIn.scored(page)
 				: m.linkedIn.asksJob(page)
-			: journey.meeting
+			: journey.meeting || journey.calendarClosed
 				? m.linkedIn.start(page)
 				: undefined;
 		return [...(start ? [start] : []), m.linkedIn.portfolio(linkIn(locale, portfolio))].join(
