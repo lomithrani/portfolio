@@ -21,7 +21,8 @@ const RENDER_HEADERS = { 'x-portfolio-render': 'server' } as const;
 // public comes back (their `visitorConfig`), and anonymousJourney keeps nothing else. A signed-in
 // visitor's own progress is loaded in the browser (+page.svelte), as is the whole journey when this
 // fails: an unknown portfolio is the layout's 404, anything else (the API down or slow) is null.
-// `bookable`: whether the owner's calendar offers a meeting type to book (the public
+// `bookable`: whether the owner's calendar offers a meeting type to book, which decides what the page
+// says of the last step (a time to book, or a proposal to send) from its first paint (the public
 // GET /appointments/domains/:domainName/schedules, which reads the database alone and answers
 // nothing while the calendar is not connected or the journey has no meeting, and only the meeting
 // types with hours, as the readiness checklist counts them: bookableScheduleFilter of

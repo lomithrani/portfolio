@@ -35,12 +35,12 @@ export const m = defineMessages({
 			en: (phrase: string, title: string) => `${phrase} (“${title}”)`,
 			fr: (phrase: string, title: string) => `${phrase} (« ${title} »)`
 		},
-		/** `phrase`: the label of the only step, lowercased ("book a meeting") */
+		/** `phrase`: what recruiters do on the only step ("book a meeting or send you their proposal") */
 		one: {
 			en: (phrase: string) => `Recruiters can ${phrase} right away.`,
 			fr: (phrase: string) => `Les recruteurs peuvent ${phrase} tout de suite.`
 		},
-		/** `phrases`: the labels of the steps, lowercased, in order (two at least) */
+		/** `phrases`: what recruiters do on each step, in order (two at least) */
 		many: {
 			en: (phrases: readonly string[]) =>
 				`Recruiters ${phrases.slice(0, -1).join(', ')}, then ${phrases.at(-1)}.`,
@@ -71,10 +71,7 @@ export const m = defineMessages({
 					`Sur la page recruteurs de ${ownerName} : ${inOrder(phrases, 'puis')}, en ${minutes} minutes environ.`
 			}
 		},
-		/**
-		 * A journey without steps, or one that leads to a meeting nobody can book now (the owner's
-		 * calendar has no meeting type): no step is named, no duration said
-		 */
+		/** A journey without steps: nothing to go through */
 		none: {
 			en: (ownerName: string) =>
 				`${ownerName}'s page for recruiters. They do not take meeting requests online right now.`,
@@ -89,20 +86,11 @@ export const m = defineMessages({
 		}
 	},
 	intro: {
+		/** The journey leads nowhere: the owner removed every step, or keeps none that reaches them */
 		noGoal: {
 			en: (ownerName: string) => `${ownerName} does not take meeting requests online right now.`,
 			fr: (ownerName: string) =>
 				`${ownerName} ne prend pas de demandes de rendez-vous en ligne pour le moment.`
-		},
-		/**
-		 * The journey leads to a meeting nobody can book now (no meeting type in the owner's
-		 * calendar), after steps of its own: they stay read-only until then
-		 */
-		closedSteps: {
-			en: (ownerName: string) =>
-				`${ownerName} does not take meeting requests online right now: the steps open once they do.`,
-			fr: (ownerName: string) =>
-				`${ownerName} ne prend pas de demandes de rendez-vous en ligne pour le moment : les étapes s'ouvriront dès que ce sera le cas.`
 		},
 		/** `before`: how many steps come first (one at least); `after`: what the goal's type says then */
 		stepsFirst: {
@@ -159,6 +147,15 @@ export const m = defineMessages({
 		outdated: {
 			en: (job: string) => `${job}: changed since you shared it.`,
 			fr: (job: string) => `${job} : modifiée depuis que vous l'avez partagée.`
+		},
+		/**
+		 * `job`: "Senior Engineer · Acme", shared here while the last step is still to do. Backed by:
+		 * server/services/workflowSteps/meeting.ts (a booking or a proposal gives it to the owner; no
+		 * route lists what a journey's visitors shared before)
+		 */
+		notSent: {
+			en: (job: string) => `${job}: not sent yet.`,
+			fr: (job: string) => `${job} : pas encore envoyée.`
 		},
 		/** A job picked before the version shared was kept: picked again, it is shared */
 		shareAgain: {
@@ -263,16 +260,54 @@ export const m = defineMessages({
 			en: 'Accept the terms of use in force: this page holds your job again once you do, and takes no other job meanwhile.',
 			fr: "Acceptez les conditions d'utilisation en vigueur : cette page retient de nouveau votre offre dès que c'est fait, et n'en prend pas d'autre d'ici là."
 		},
-		/** `phrases`: the steps still to do before the meeting, lowercased, in order (one at least) */
+		/**
+		 * `phrases`: the steps still to do before the last one (booking a meeting, or sending a
+		 * proposal), lowercased, in order (one at least)
+		 */
 		left: {
-			en: (phrases: readonly string[]) =>
-				`Still to do before the meeting: ${inOrder(phrases, 'then')}.`,
-			fr: (phrases: readonly string[]) =>
-				`Reste à faire avant le rendez-vous : ${inOrder(phrases, 'puis')}.`
+			en: (phrases: readonly string[]) => `Still to do first: ${inOrder(phrases, 'then')}.`,
+			fr: (phrases: readonly string[]) => `Reste d'abord à faire : ${inOrder(phrases, 'puis')}.`
 		},
 		bookNow: {
-			en: 'Nothing else is asked of you: pick a time slot below.',
-			fr: "Rien d'autre ne vous est demandé : choisissez un créneau ci-dessous."
+			en: 'Nothing else is asked of you: pick a time slot below, or send your proposal without one.',
+			fr: "Rien d'autre ne vous est demandé : choisissez un créneau ci-dessous, ou envoyez votre proposition sans créneau."
+		},
+		/** Nobody can book now (no meeting type in the owner's calendar) */
+		sendNow: {
+			en: 'Nothing else is asked of you: send your proposal below.',
+			fr: "Rien d'autre ne vous est demandé : envoyez votre proposition ci-dessous."
+		}
+	},
+
+	// --- Meeting step (book a time, or send a proposal without one) ---
+	meeting: {
+		booked: {
+			en: 'You booked a meeting. You can book another slot.',
+			fr: 'Vous avez réservé un rendez-vous. Vous pouvez réserver un autre créneau.'
+		},
+		/** Nobody can book anymore: the meeting booked before stays booked */
+		bookedOnly: { en: 'You booked a meeting.', fr: 'Vous avez réservé un rendez-vous.' },
+		/** `day`: '25 Dec 2026' */
+		sent: {
+			en: (day: string) => `You sent your proposal on ${day}.`,
+			fr: (day: string) => `Vous avez envoyé votre proposition le ${day}.`
+		},
+		/** The job shared now is not what a meeting was booked, or a proposal sent, about (maybe no job) */
+		otherJob: {
+			en: 'What you booked or sent before was not about this job: it is not sent yet.',
+			fr: "Votre réservation ou votre proposition précédente ne portait pas sur cette offre : celle-ci n'est pas encore envoyée."
+		},
+		ask: {
+			en: 'Pick a time slot that suits you, or send your proposal without one.',
+			fr: 'Choisissez un créneau qui vous convient, ou envoyez votre proposition sans créneau.'
+		},
+		askClosed: {
+			en: 'Give your name and a few words, then send.',
+			fr: 'Indiquez votre nom et quelques mots, puis envoyez.'
+		},
+		terms: {
+			en: 'Accept the terms of use in force to send your proposal.',
+			fr: "Acceptez les conditions d'utilisation en vigueur pour envoyer votre proposition."
 		}
 	},
 

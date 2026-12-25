@@ -8,6 +8,7 @@ import {
   JobPosting,
   Match,
   PerfectJob,
+  RoleProposal,
   User,
   Workflow,
   WorkflowInstance
@@ -49,6 +50,8 @@ import { logger } from './logger';
 // - Match.candidate and Match.recruiter (Path 2: the decisions and mutual
 //   interests of the account on either side, with what each side saw), and the
 //   matches of its job postings
+// - RoleProposal.owner (what recruiters sent the account from its page for
+//   recruiters) and .visitor (what the account sent to others)
 // - the User itself, Google Calendar tokens and acceptances included
 
 /** What was removed, by collection (the log line and the tests read it) */
@@ -71,6 +74,8 @@ export interface AccountDeletionSummary {
   discoveryProfiles: number;
   /** Its matches (Path 2), as candidate, as recruiter, and of its job postings */
   matches: number;
+  /** What recruiters sent the account, and what it sent to others (services/roleProposals.ts) */
+  roleProposals: number;
   /** What Google answered when asked to revoke the Google Calendar grant ('none': no grant stored) */
   googleCalendar: Awaited<ReturnType<typeof revokeGoogleCalendarAccess>>;
 }
@@ -119,7 +124,8 @@ export async function deleteAccount(userId: string): Promise<AccountDeletionSumm
     appointmentSchedules,
     bookedMeetings,
     discoveryProfiles,
-    matches
+    matches,
+    roleProposals
   ] = await Promise.all([
     Experience.deleteMany({ _id: { $in: experienceIds } }),
     WorkflowInstance.deleteMany({ $or: [{ owner: id }, { visitor: id }] }),
@@ -135,7 +141,8 @@ export async function deleteAccount(userId: string): Promise<AccountDeletionSumm
     AppointmentSchedule.deleteMany({ user: id }),
     AppointmentBooking.updateMany({ visitor: id }, { $unset: { visitor: 1 } }),
     DiscoveryProfile.deleteMany({ user: id }),
-    Match.deleteMany({ $or: [{ candidate: id }, { recruiter: id }, { job: { $in: jobIds } }] })
+    Match.deleteMany({ $or: [{ candidate: id }, { recruiter: id }, { job: { $in: jobIds } }] }),
+    RoleProposal.deleteMany({ $or: [{ owner: id }, { visitor: id }] })
   ]);
   // The postings after their applications and matches, then the domains after their
   // experiences: an interrupted deletion leaves nothing pointing at what is gone
@@ -144,6 +151,9 @@ export async function deleteAccount(userId: string): Promise<AccountDeletionSumm
   // Before the account, which holds the Google id and the plan's imports used
   await carryOverAccountQuotas(userId, user.googleId, user.recruiter?.jobImportsUsed);
   await User.deleteOne({ _id: id });
+  // One sent while the account was being deleted: nobody to answer, and nothing else would remove it
+  // before it expires (no request of the account gets through once it is gone)
+  await RoleProposal.deleteMany({ $or: [{ owner: id }, { visitor: id }] });
 
   const summary: AccountDeletionSummary = {
     domains: removedDomains.deletedCount,
@@ -159,6 +169,7 @@ export async function deleteAccount(userId: string): Promise<AccountDeletionSumm
     bookedMeetings: bookedMeetings.modifiedCount,
     discoveryProfiles: discoveryProfiles.deletedCount,
     matches: matches.deletedCount,
+    roleProposals: roleProposals.deletedCount,
     googleCalendar
   };
   // The user id only: no email, no domain name, no token

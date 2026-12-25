@@ -2,10 +2,19 @@ import { defineMessages } from 'portfolio-common';
 
 // What the booking page says when the dates or the free times of a schedule cannot be loaded.
 export const m = defineMessages({
-	/** No online booking (also what the Hire page says of a journey without a step) */
-	bookingUnavailable: {
+	/** What the Hire page says of a journey without a step: nothing can be booked or sent there */
+	nothingToDo: {
 		en: 'Online booking is not available right now. Please reach out directly.',
 		fr: "La réservation en ligne n'est pas disponible pour le moment. Prenez contact directement."
+	},
+	/** The owner's calendar takes no bookings (the step offers to send a proposal, unless one was sent) */
+	bookingUnavailable: {
+		en: 'Online booking is not available right now.',
+		fr: "La réservation en ligne n'est pas disponible pour le moment."
+	},
+	schedulesFailed: {
+		en: "We couldn't load the available times. Please try again.",
+		fr: 'Impossible de charger les créneaux disponibles. Réessayez.'
 	},
 	scheduleGone: {
 		en: 'This meeting type is not available anymore.',

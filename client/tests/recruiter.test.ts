@@ -740,6 +740,57 @@ test.describe('the recruiter', () => {
 		expect(jobs.find((job) => job._id === id)).toMatchObject({ title, status: 'open' });
 	});
 
+	test('a job written from a candidate’s page starts open, its opening still asked first, unless another status was chosen', async ({
+		page
+	}) => {
+		const title = `From a page ${tag}`;
+		const journey = '/recruiter/jobs/new?journey=e2e-journey';
+		const status = page.getByLabel('Status', { exact: true });
+		const restored = page.getByText('Restored your unsaved changes from this browser.');
+
+		// Open to start with, what comes next said, and an untouched form left without a question
+		await openAsRecruiter(page, journey);
+		await expect(status).toHaveValue('open');
+		await expect(page.getByRole('note')).toContainText(
+			'Once it is created, you go back to the hiring journey of e2e-journey to share it. It can be shared while its status is Open.'
+		);
+		await page.getByRole('link', { name: 'Back to the hiring journey' }).click();
+		await expect(page).toHaveURL(/\/e2e-journey\/hire$/);
+
+		// From the dashboard, a draft; carried to a candidate's page (they share it), it is open
+		page.on('dialog', (leave) => leave.accept());
+		await gotoHydrated(page, '/recruiter/jobs/new');
+		await expect(status).toHaveValue('draft');
+		await page.getByRole('textbox', { name: 'Job title' }).fill(title);
+		await gotoHydrated(page, journey);
+		await expect(restored).toBeVisible();
+		await expect(page.getByRole('textbox', { name: 'Job title' })).toHaveValue(title);
+		await expect(status).toHaveValue('open');
+
+		// A status chosen there stays chosen, until the draft is discarded
+		await status.selectOption('draft');
+		await gotoHydrated(page, journey);
+		await expect(restored).toBeVisible();
+		await expect(status).toHaveValue('draft');
+		await page.getByRole('button', { name: 'Discard draft' }).click();
+		await page.getByRole('button', { name: 'Discard', exact: true }).click();
+		await expect(status).toHaveValue('open');
+
+		// A copy starts open too, and is created only once its opening is confirmed
+		const source = await createJob(api, { title, status: 'open' });
+		await gotoHydrated(page, `/recruiter/jobs/new?duplicate=${source._id}&journey=e2e-journey`);
+		await expect(status).toHaveValue('open');
+		await expect(
+			page.getByText(`A copy of “${title}”: change what you need, then create it.`)
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Create job description' }).click();
+		const confirm = page.getByRole('alertdialog', { name: 'Open this job description?' });
+		await confirm.getByRole('button', { name: 'Cancel' }).click();
+		await expect(confirm).toBeHidden();
+		const named = (await listRecruiterJobs(api)).filter((job) => job.title === title);
+		expect(named.map((job) => job._id)).toEqual([source._id]);
+	});
+
 	test('asks before a draft leaves the drafts with another status than Open, which locks its terms too', async ({
 		page
 	}) => {

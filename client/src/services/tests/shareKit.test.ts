@@ -59,8 +59,15 @@ const MEETING = journeyOf({ meeting: true });
 const JOB = journeyOf({ job: true, meeting: true });
 /** The gate, with a perfect job that has no criterion: every job would score 100 */
 const NOTHING_TO_SCORE = journeyOf({ job: true, meeting: true, nothingToScore: true });
-/** Steps that lead to a meeting nobody can book yet: the calendar is not open */
-const CLOSED = journeyOf({ calendarClosed: true });
+/** The same journeys while nobody can book: the calendar is not open. Recruiters send a proposal */
+const CLOSED_GATE = journeyOf({ job: true, scored: true, calendarClosed: true });
+const CLOSED_JOB = journeyOf({ job: true, calendarClosed: true });
+const CLOSED_NOTHING_TO_SCORE = journeyOf({
+	job: true,
+	calendarClosed: true,
+	nothingToScore: true
+});
+const CLOSED_MEETING = journeyOf({ calendarClosed: true });
 /** A step that can never be passed: nobody gets through the page */
 const BLOCKED = journeyOf({ blocked: true });
 const GATE_TYPES = ['note', 'job', 'job-match', 'meeting'];
@@ -103,7 +110,7 @@ describe('what the texts say of the journey', () => {
 		expect(sharedJourney(readiness({ types: ['job', 'meeting'] }, {}, 0))).toEqual(JOB);
 	});
 
-	it('sends recruiters to the page for recruiters only once they can book there', () => {
+	it('says a meeting can be booked only once the calendar is open, and what is asked either way', () => {
 		const gate = { types: GATE_TYPES, gate: true, meeting: true };
 		for (const calendar of [
 			{ connected: false },
@@ -112,8 +119,10 @@ describe('what the texts say of the journey', () => {
 			// A site that takes no Google Calendar connection
 			{ configured: false, connected: false, enabledSchedules: 0 }
 		]) {
-			expect(sharedJourney(readiness({}, calendar))).toEqual(CLOSED);
-			expect(sharedJourney(readiness(gate, calendar))).toEqual(CLOSED);
+			expect(sharedJourney(readiness({}, calendar))).toEqual(CLOSED_MEETING);
+			expect(sharedJourney(readiness(gate, calendar))).toEqual(CLOSED_GATE);
+			expect(sharedJourney(readiness(gate, calendar, 0))).toEqual(CLOSED_NOTHING_TO_SCORE);
+			expect(sharedJourney(readiness({ types: ['job', 'meeting'] }, calendar))).toEqual(CLOSED_JOB);
 		}
 		// A journey that leads to no meeting says nothing of the calendar
 		expect(
@@ -284,16 +293,67 @@ describe('the reply to a recruiter', () => {
 		expect(unknown).not.toContain('meeting');
 	});
 
-	it('promises no meeting while nobody can book one, or get through the page', () => {
+	it('sends recruiters to the page for recruiters to send a proposal while nobody can book', () => {
+		expect(replyText('en', { portfolio: PORTFOLIO, journey: CLOSED_GATE })).toBe(
+			[
+				'Hello,',
+				'Thank you for your message. Before we talk, could you share the role on my page for recruiters, with its pay range? It is scored against my criteria and, if it fits, you can send me your proposal there.',
+				PAGE,
+				'Best regards,'
+			].join('\n\n')
+		);
+		expect(plain(replyText('fr', { portfolio: PORTFOLIO, journey: CLOSED_GATE }))).toBe(
+			[
+				'Bonjour,',
+				"Merci pour votre message. Avant d'échanger, pourriez-vous présenter le poste sur ma page recruteurs, avec sa fourchette de rémunération ? L'offre est notée selon mes critères et, si elle correspond, vous pouvez m'y envoyer votre proposition.",
+				`${PAGE}?lang=fr`,
+				'Bien cordialement,'
+			].join('\n\n')
+		);
+		// No score where the journey has none, or scores against nothing
+		for (const journey of [CLOSED_JOB, CLOSED_NOTHING_TO_SCORE]) {
+			expect(replyText('en', { portfolio: PORTFOLIO, journey })).toContain(
+				`with its pay range? You can then send me your proposal there.\n\n${PAGE}\n\n`
+			);
+			expect(replyText('fr', { portfolio: PORTFOLIO, journey })).toContain(
+				`Vous pourrez ensuite m'y envoyer votre proposition.\n\n${PAGE}?lang=fr\n\n`
+			);
+			expect(replyText('en', { portfolio: PORTFOLIO, journey })).not.toContain('scored');
+			expect(replyText('fr', { portfolio: PORTFOLIO, journey })).not.toContain('notée');
+		}
+	});
+
+	it('never promises a meeting nobody can book', () => {
 		for (const locale of ['en', 'fr'] as const) {
-			for (const journey of [CLOSED, BLOCKED]) {
+			for (const journey of [
+				CLOSED_GATE,
+				CLOSED_JOB,
+				CLOSED_NOTHING_TO_SCORE,
+				CLOSED_MEETING,
+				BLOCKED,
+				UNKNOWN_JOURNEY
+			]) {
+				for (const text of [
+					replyText(locale, { portfolio: PORTFOLIO, journey }),
+					linkedInText(locale, { portfolio: PORTFOLIO, journey })
+				]) {
+					expect(text).not.toMatch(/meeting|rendez-vous|\bbook|réserv/i);
+				}
+			}
+		}
+	});
+
+	it('gives the portfolio while nobody gets through the page, or can only write there', () => {
+		// The meeting alone, nobody can book: the reply asked for the job already, and sending the
+		// recruiter to write on the page as well would only be one more step
+		for (const locale of ['en', 'fr'] as const) {
+			for (const journey of [CLOSED_MEETING, BLOCKED]) {
 				const text = replyText(locale, { portfolio: PORTFOLIO, journey });
 				expect(text).toBe(replyText(locale, { portfolio: PORTFOLIO, journey: UNKNOWN_JOURNEY }));
 				expect(text).not.toContain('/hire');
-				expect(text).not.toMatch(/meeting|rendez-vous|scored|notée/);
 			}
 		}
-		expect(replyText('en', { portfolio: PORTFOLIO, journey: CLOSED })).toContain(
+		expect(replyText('en', { portfolio: PORTFOLIO, journey: CLOSED_MEETING })).toContain(
 			'could you send me the job description, with its pay range? My experiences and projects are in my portfolio:'
 		);
 	});
@@ -350,7 +410,10 @@ describe('the texts sent to recruiters', () => {
 				MEETING,
 				JOB,
 				NOTHING_TO_SCORE,
-				CLOSED,
+				CLOSED_GATE,
+				CLOSED_JOB,
+				CLOSED_NOTHING_TO_SCORE,
+				CLOSED_MEETING,
 				BLOCKED,
 				UNKNOWN_JOURNEY
 			]) {
@@ -379,11 +442,23 @@ describe('the LinkedIn text', () => {
 		expect(linkedInText('en', { portfolio: PORTFOLIO, journey: UNKNOWN_JOURNEY })).toBe(
 			`My experiences and projects: ${PORTFOLIO}`
 		);
-		// Nobody can book yet, or get through the page: the portfolio alone
-		for (const journey of [CLOSED, BLOCKED]) {
-			expect(linkedInText('en', { portfolio: PORTFOLIO, journey })).toBe(
-				`My experiences and projects: ${PORTFOLIO}`
-			);
+		// Nobody gets through the page: the portfolio alone
+		expect(linkedInText('en', { portfolio: PORTFOLIO, journey: BLOCKED })).toBe(
+			`My experiences and projects: ${PORTFOLIO}`
+		);
+		// Nobody can book: recruiters propose a role there all the same, and the text is the one an
+		// open calendar gives (it never spoke of booking)
+		for (const locale of ['en', 'fr'] as const) {
+			for (const [closed, open] of [
+				[CLOSED_GATE, GATE],
+				[CLOSED_JOB, JOB],
+				[CLOSED_NOTHING_TO_SCORE, NOTHING_TO_SCORE],
+				[CLOSED_MEETING, MEETING]
+			]) {
+				expect(linkedInText(locale, { portfolio: PORTFOLIO, journey: closed })).toBe(
+					linkedInText(locale, { portfolio: PORTFOLIO, journey: open })
+				);
+			}
 		}
 		expect(plain(linkedInText('fr', { portfolio: PORTFOLIO, journey: MEETING }))).toBe(
 			`Recruteurs : pour me proposer un poste, commencez par ma page recruteurs : ${PAGE}?lang=fr\n\nMes expériences et mes projets : ${PORTFOLIO}?lang=fr`

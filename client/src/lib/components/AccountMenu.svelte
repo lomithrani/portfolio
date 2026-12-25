@@ -2,14 +2,16 @@
 @component
 The signed-in account's menu in the header: its initials and current space on the trigger, then
 the two spaces (radio items: the active one is checked; the recruiter space marked "New", without a
-number, while mutual interests of matching are not seen there: notificationsStore), Opportunities for a portfolio owner
-while matching is available (/opportunities: the jobs proposed to them and their mutual interests,
-with a badge of the mutual interests not seen yet, also said in the trigger's name and marked on
-its initials: notificationsStore), Share your link for a portfolio owner
-(the admin's Share tab: /<domain>/admin?tab=share), Account & privacy (/account:
-the account's data, the terms it accepted, deleting it), Send feedback (the page's feedback dialog,
-when the server takes feedback) and Log out. Choosing a space
-opens its home, and the space is recorded once its page shows (recordSpaceShown, PUT /me/mode): a
+number, while mutual interests of matching are not seen there: notificationsStore), Proposals
+received for a portfolio owner, whatever matching says (/opportunities/received: what recruiters
+sent from its page for recruiters without booking a time, with a badge of those not seen yet,
+also said in the trigger's name and marked on its initials: proposalsStore), Opportunities for a
+portfolio owner while matching is available (/opportunities: the jobs proposed to them and their
+mutual interests, with a badge of the mutual interests not seen yet, said and marked the same way:
+notificationsStore), Share your link for a portfolio owner (the admin's Share tab:
+/<domain>/admin?tab=share), Account & privacy (/account: the account's data, the terms it accepted,
+deleting it), Send feedback (the page's feedback dialog, when the server takes feedback) and Log
+out. Choosing a space opens its home, and the space is recorded once its page shows (recordSpaceShown, PUT /me/mode): a
 page that keeps the visitor (unsaved changes) leaves the space as it was. The recruiter space is
 not created from here: /recruiter offers to create it, after the age and terms box when the
 account has not accepted the terms in force. A candidate without a portfolio is sent to the claim
@@ -32,6 +34,7 @@ form instead (`onClaimPortfolio`).
 		ChatBubbleLeftEllipsis,
 		Check,
 		ChevronDown,
+		Envelope,
 		Inbox,
 		Share,
 		ShieldCheck,
@@ -50,6 +53,11 @@ form instead (`onClaimPortfolio`).
 	import { accountMessages } from '#services/account.messages.ts';
 	import { feedbackAvailability, openFeedback } from '#services/feedback.ts';
 	import { notificationsStore, unseenBadgeText, unseenLabel } from '#services/notifications.ts';
+	import {
+		proposalsStore,
+		unseenProposalsBadge,
+		unseenProposalsLabel
+	} from '#services/proposals.ts';
 	import { m } from './AccountMenu.messages.ts';
 
 	let {
@@ -79,7 +87,13 @@ form instead (`onClaimPortfolio`).
 			$notificationsStore.matching === 'on' &&
 			$notificationsStore.unseen.recruiter > 0
 	);
-	let triggerLabel = $derived(m.trigger[user.activeMode ?? 'none'](name, unseen, recruiterNew));
+	// Proposals received, for a portfolio owner: always there, new ones or not (the list is found
+	// again from here), but on an API that does not have them yet
+	let proposals = $derived(!!user.domain && !$proposalsStore.off);
+	let newProposals = $derived(proposals ? $proposalsStore.unseen : 0);
+	let triggerLabel = $derived(
+		m.trigger[user.activeMode ?? 'none'](name, unseen, recruiterNew, newProposals)
+	);
 	let statusText = $derived(pending ? accountMessages.opening[pending] : '');
 
 	/** Whether the server takes feedback: "Send feedback" shows once it says so */
@@ -130,7 +144,7 @@ form instead (`onClaimPortfolio`).
 		// The menu gives the focus back to its trigger as it closes: the dialog's too, once closed
 		else if (value === 'feedback')
 			openFeedback(() => document.getElementById(ACCOUNT_MENU_TRIGGER_ID));
-		// 'opportunities', 'share' and 'account' are links: the browser follows them
+		// 'proposals', 'opportunities', 'share' and 'account' are links: the browser follows them
 	}
 
 	const itemClass = 'gap-3 py-2 cursor-pointer data-[state=checked]:bg-primary-500/10';
@@ -156,7 +170,7 @@ form instead (`onClaimPortfolio`).
 			aria-hidden="true"
 		>
 			{initials}
-			{#if unseen > 0 || recruiterNew}
+			{#if unseen > 0 || newProposals > 0 || recruiterNew}
 				<!-- Something not seen yet: the trigger's name says what -->
 				<span
 					class="absolute -end-0.5 -top-0.5 size-3 rounded-full border-2 border-surface-50-950 bg-error-500"
@@ -238,6 +252,31 @@ form instead (`onClaimPortfolio`).
 					</Menu.OptionItem>
 				</Menu.ItemGroup>
 				<Menu.Separator />
+				{#if proposals}
+					<Menu.Item value="proposals" valueText={m.proposals}>
+						{#snippet element(attributes)}
+							<a
+								{...attributes as HTMLAttributes<HTMLAnchorElement>}
+								href={resolve('/(app)/opportunities/received')}
+								class="{itemClass} justify-start"
+							>
+								<span class="{iconClass} preset-tonal-primary" aria-hidden="true">
+									<Envelope size="18" />
+								</span>
+								<span class="min-w-0 flex-1 font-medium">{m.proposals}</span>
+								{#if newProposals > 0}
+									<span
+										class="badge preset-filled-error-700-300 shrink-0 text-xs"
+										data-unseen-proposals
+									>
+										<span aria-hidden="true">{unseenProposalsBadge(newProposals)}</span>
+										<span class="sr-only">{unseenProposalsLabel(newProposals)}</span>
+									</span>
+								{/if}
+							</a>
+						{/snippet}
+					</Menu.Item>
+				{/if}
 				{#if opportunities}
 					<Menu.Item value="opportunities" valueText={m.opportunities}>
 						{#snippet element(attributes)}

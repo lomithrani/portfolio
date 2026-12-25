@@ -12,9 +12,10 @@ import {
 
 // The owner's share kit: the account menu's "Share your link", the admin's Share tab (the link,
 // the reply to a recruiter and the LinkedIn text, in English or in French whatever the page's
-// language, what the owner asks for added only once ticked, the page for recruiters named only
-// once recruiters can book there and get through it) and "Copy your link" on their page for
-// recruiters, whose title the server writes in both languages. They sign in as the owner of
+// language, what the owner asks for added only once ticked, the page for recruiters named unless
+// nobody can get through it, and a meeting only once recruiters can book one: until then they send
+// their proposal there) and "Copy your link" on their page for recruiters, whose title the server
+// writes in both languages. They sign in as the owner of
 // 'e2e-share-kit' (seeded by `bun run --cwd server seed:e2e`, kept for these tests), and answer in
 // the browser what the owner set up (GET /me/readiness) and their perfect job (GET /perfect-job):
 // the portfolio stays as seeded.
@@ -151,14 +152,18 @@ const leadsShown = async (tab: Locator) => {
 	}
 	return shown;
 };
-/** Texts that promise nothing of the page for recruiters: the job asked for, and the portfolio */
-const expectPortfolioOnly = async (page: Page) => {
+/** The reply promises nothing of the page for recruiters: the job asked for, and the portfolio */
+const expectPortfolioReply = async (page: Page) => {
 	await expect(reply(page)).toHaveValue(
 		new RegExp(
 			`could you send me the job description, with its pay range\\? My experiences and projects are in my portfolio:\\n\\n${LINK}\\n\\n`
 		)
 	);
 	await expect(reply(page)).not.toHaveValue(/\/hire|meeting|scored/);
+};
+/** Neither does the LinkedIn text */
+const expectPortfolioOnly = async (page: Page) => {
+	await expectPortfolioReply(page);
 	await expect(linkedInOf(page)).toHaveValue(`My experiences and projects: ${LINK}`);
 };
 /** Shows another tab of the admin page, then Share again: the page reads the readiness again */
@@ -300,28 +305,34 @@ test('without a job step, the reply asks for the job itself, and leads to the st
 	await expect(page).toHaveURL(new RegExp(`/${DOMAIN}/admin\\?tab=start$`));
 });
 
-test('while nobody can book, the texts give the portfolio, and lead to the calendar', async ({
+/** What the reply says of a gate journey nobody can book in, then the page for recruiters */
+const PROPOSAL_REPLY = new RegExp(
+	`could you share the role on my page for recruiters, with its pay range\\? It is scored against my criteria and, if it fits, you can send me your proposal there\\.\\n\\n${PAGE}\\n\\n`
+);
+
+test('while nobody can book, the texts give the page for recruiters, to send a proposal there', async ({
 	page
 }) => {
-	// The gate journey, its calendar not connected: recruiters would stop at "No online booking"
+	// The gate journey, its calendar not connected: recruiters go through the steps all the same
 	await openAsOwner(page, {
 		calendar: { ...OPEN_CALENDAR, connected: false, enabledSchedules: 0 }
 	});
 	await gotoHydrated(page, `/${DOMAIN}/admin?tab=share`);
 	const tab = shareTab(page);
-	await expect(
-		tab.getByText(
-			'Until your calendar is open, recruiters cannot book on your page for recruiters, so the reply asks for the job description',
-			{
-				exact: false
-			}
-		)
-	).toBeVisible();
-	await expectPortfolioOnly(page);
-	// The LinkedIn text, read on its own, says why too
-	await expect(tab.locator('[data-linkedin-reason]')).toHaveText(
-		'Until your calendar is open, this text gives only your portfolio: recruiters cannot book on your page for recruiters yet.'
+	await expect(tab.locator('[data-reply-hint]')).toHaveText(
+		/says they can send you their proposal there\. Your calendar is not open, so it promises no meeting/
 	);
+	await expect(reply(page)).toHaveValue(PROPOSAL_REPLY);
+	// Never a meeting nobody can book, in either text or language
+	await expect(reply(page)).not.toHaveValue(/meeting|book/);
+	await expect(linkedInOf(page)).toHaveValue(
+		`Recruiters: to propose a role, start on my page for recruiters. It asks for the job and its pay range first, and scores it against my criteria: ${PAGE}\n\nMy experiences and projects: ${LINK}`
+	);
+	await expect(tab.locator('[data-linkedin-reason]')).toHaveCount(0);
+	await tab.getByRole('radio', { name: 'Français' }).check();
+	await expect(reply(page, 'French')).toHaveValue(/vous pouvez m'y envoyer votre proposition\./);
+	await expect(reply(page, 'French')).not.toHaveValue(/rendez-vous|réserver/);
+	// Opening the calendar is offered, for recruiters to book a time too
 	expect(await leadsShown(tab)).toEqual(['Open my calendar settings']);
 	await tab.getByRole('button', { name: 'Open my calendar settings' }).click();
 	await expect(page.getByRole('tab', { name: 'Appointments' })).toHaveAttribute(
@@ -331,7 +342,7 @@ test('while nobody can book, the texts give the portfolio, and lead to the calen
 	await expect(page).toHaveURL(new RegExp(`/${DOMAIN}/admin\\?tab=appointments$`));
 });
 
-test('on a site without Google Calendar, the texts give the portfolio, with nothing to set', async ({
+test('on a site without Google Calendar, recruiters send a proposal too, with nothing to set', async ({
 	page
 }) => {
 	// As on CI's API, which has no GOOGLE_CLIENT_SECRET
@@ -341,13 +352,34 @@ test('on a site without Google Calendar, the texts give the portfolio, with noth
 	await gotoHydrated(page, `/${DOMAIN}/admin?tab=share`);
 	const tab = shareTab(page);
 	await expect(tab.locator('[data-reply-hint]')).toHaveText(
-		/^Online booking is not available on this site for now: /
+		/says they can send you their proposal there\. Online booking is not available on this site for now/
 	);
-	await expect(tab.locator('[data-linkedin-reason]')).toHaveText(
-		'Online booking is not available on this site for now, so this text gives only your portfolio.'
-	);
-	await expectPortfolioOnly(page);
+	await expect(reply(page)).toHaveValue(PROPOSAL_REPLY);
+	await expect(reply(page)).not.toHaveValue(/meeting|book/);
+	await expect(linkedInOf(page)).toHaveValue(new RegExp(`scores it against my criteria: ${PAGE}`));
+	await expect(tab.locator('[data-linkedin-reason]')).toHaveCount(0);
 	expect(await leadsShown(tab)).toEqual([]);
+});
+
+test('the meeting alone, nobody can book: the reply asks for the job, the LinkedIn text gives the page', async ({
+	page
+}) => {
+	// The reply asks for the job already: it does not send the recruiter to write on the page too
+	await openAsOwner(page, {
+		gate: false,
+		calendar: { ...OPEN_CALENDAR, connected: false, enabledSchedules: 0 }
+	});
+	await gotoHydrated(page, `/${DOMAIN}/admin?tab=share`);
+	const tab = shareTab(page);
+	await expect(tab.locator('[data-reply-hint]')).toHaveText(
+		/^It asks them to send you the job description, with its pay range, and gives your portfolio\. Your page for recruiters does not ask for the job/
+	);
+	await expectPortfolioReply(page);
+	await expect(linkedInOf(page)).toHaveValue(
+		`Recruiters: to propose a role, start on my page for recruiters: ${PAGE}\n\nMy experiences and projects: ${LINK}`
+	);
+	await expect(tab.locator('[data-linkedin-reason]')).toHaveCount(0);
+	expect(await leadsShown(tab)).toEqual(['Set my steps']);
 });
 
 test('a step nobody can get past: the texts give the portfolio, and lead to the steps', async ({
@@ -380,7 +412,7 @@ test('steps that lead to no meeting: the texts give the portfolio, and lead to t
 	await gotoHydrated(page, `/${DOMAIN}/admin?tab=share`);
 	const tab = shareTab(page);
 	await expect(tab.locator('[data-reply-hint]')).toHaveText(
-		/^It asks them to send you the job description, with its pay range\. Your page for recruiters does not ask for the job/
+		/^It asks them to send you the job description, with its pay range, and gives your portfolio\. Your page for recruiters does not ask for the job/
 	);
 	await expectPortfolioOnly(page);
 	await expect(tab.locator('[data-linkedin-reason]')).toHaveText(
@@ -413,6 +445,25 @@ test('the gate with nothing to score against: the texts do not say the job is sc
 		'true'
 	);
 	await expect(page).toHaveURL(new RegExp(`/${DOMAIN}/admin\\?tab=perfect-job$`));
+});
+
+test('the same while nobody can book: a proposal, no score, and both leads', async ({ page }) => {
+	await openAsOwner(page, {
+		criteria: 0,
+		calendar: { ...OPEN_CALENDAR, connected: false, enabledSchedules: 0 }
+	});
+	await gotoHydrated(page, `/${DOMAIN}/admin?tab=share`);
+	const tab = shareTab(page);
+	await expect(reply(page)).toHaveValue(
+		/with its pay range\? You can then send me your proposal there\./
+	);
+	await expect(reply(page)).not.toHaveValue(/scored|meeting|book/);
+	await expect(
+		tab.getByText('Your perfect job has no criterion yet: every job would score 100', {
+			exact: false
+		})
+	).toBeVisible();
+	expect(await leadsShown(tab)).toEqual(['Open my calendar settings', 'Set my perfect job']);
 });
 
 test('while what the steps ask cannot be read, the texts promise nothing of the page', async ({
@@ -593,17 +644,18 @@ test('the page for recruiters is named in the HTML the server sends, in both lan
 				.trim()
 		);
 	// The description says what the journey the server rendered offers: the seeded meeting alone,
-	// which nobody can book without a calendar (none is connected here), so it promises no meeting
+	// which nobody can book without a calendar (none is connected here): a proposal to send instead,
+	// never a meeting
 	for (const { path, title, description } of [
 		{
 			path: `/${DOMAIN}/hire`,
 			title: `Propose a role to ${DOMAIN}`,
-			description: `${DOMAIN}'s page for recruiters. They do not take meeting requests online right now.`
+			description: `On ${DOMAIN}'s page for recruiters: send your proposal, in about 2 minutes.`
 		},
 		{
 			path: `/${DOMAIN}/hire?lang=fr`,
 			title: `Proposer un poste à ${DOMAIN}`,
-			description: `La page recruteurs de ${DOMAIN}. ${DOMAIN} ne prend pas de demandes de rendez-vous en ligne pour le moment.`
+			description: `Sur la page recruteurs de ${DOMAIN} : envoyer votre proposition, en 2 minutes environ.`
 		}
 	]) {
 		const response = await request.get(path);
@@ -638,9 +690,14 @@ test('the page for recruiters gives its owner their link to copy', async ({ page
 	await expect(note).toContainText(
 		'It opens your portfolio. From there, “Propose a role” leads recruiters to your page for recruiters.'
 	);
-	// No calendar here: the note says why the page takes no booking, and where to change it
-	await expect(note).toContainText('Recruiters cannot book until your calendar is open.');
-	await expect(note.getByRole('link', { name: 'Open my calendar settings' })).toHaveAttribute(
+	// No calendar here: the note says what recruiters do instead of booking, where the owner reads
+	// it, and where the calendar is opened
+	await expect(note).toContainText('Recruiters send you their proposal');
+	await expect(note.getByRole('link', { name: 'Proposals received' })).toHaveAttribute(
+		'href',
+		'/opportunities/received'
+	);
+	await expect(note.getByRole('link', { name: 'open your calendar' })).toHaveAttribute(
 		'href',
 		`/${DOMAIN}/admin?tab=appointments`
 	);

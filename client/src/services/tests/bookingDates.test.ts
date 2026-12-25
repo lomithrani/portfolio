@@ -190,7 +190,7 @@ describe('availabilityFailure', () => {
 		expect(
 			availabilityFailure({ status: 409, value: 'Google Calendar not connected' }, m.datesFailed)
 		).toEqual({
-			message: 'Online booking is not available right now. Please reach out directly.',
+			message: 'Online booking is not available right now.',
 			reloadSchedules: true,
 			retry: false
 		});

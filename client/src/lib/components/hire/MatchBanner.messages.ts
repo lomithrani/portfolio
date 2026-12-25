@@ -28,11 +28,12 @@ export const m = defineMessages({
 	/**
 	 * The journey has no job step (the owner took it out since, or keeps the meeting alone). Backed
 	 * by: server/services/workflows.ts (openStepOfType adds the mutual interest's lines to the
-	 * invitation when no job step before the meeting names its job)
+	 * invitation when no job step before the meeting names its job) and heldPosting of
+	 * server/services/workflowSteps/meeting.ts (a proposal is about that job)
 	 */
 	inInvitation: {
-		en: 'The meeting invitation names that job.',
-		fr: "L'invitation au rendez-vous mentionne cette offre."
+		en: 'The meeting invitation, or your proposal, names that job.',
+		fr: "L'invitation au rendez-vous, ou votre proposition, mentionne cette offre."
 	},
 	/** The posting was edited since (`changed`): the owner keeps the version they said yes to */
 	changed: {
@@ -55,8 +56,8 @@ export const m = defineMessages({
 	endDialog: {
 		/** Backed by: server/services/matches.ts endMatch (what it stored in the journey goes: dropHandOffs) */
 		description: {
-			en: 'This page will no longer hold your job for you: to book a meeting, you would go through its steps as anyone does. You cannot undo this.',
-			fr: "Cette page ne retiendra plus votre offre pour vous : pour réserver un rendez-vous, vous passeriez par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
+			en: 'This page will no longer hold your job for you: to book a meeting or send a proposal, you would go through its steps as anyone does. You cannot undo this.',
+			fr: "Cette page ne retiendra plus votre offre pour vous : pour réserver un rendez-vous ou envoyer une proposition, vous passeriez par ses étapes comme n'importe qui. Vous ne pourrez pas revenir en arrière."
 		},
 		/**
 		 * The meeting step succeeded: the meeting is booked. Backed by: server/services/matches.ts
@@ -67,6 +68,11 @@ export const m = defineMessages({
 		booked: {
 			en: "The meeting already booked stays booked: it is listed on your recruiter space's dashboard.",
 			fr: 'Le rendez-vous déjà réservé est maintenu : il figure sur le tableau de bord de votre espace recruteur.'
+		},
+		/** A proposal was sent. Backed by: endMatch never touches services/roleProposals.ts's */
+		sent: {
+			en: (ownerName: string) => `${ownerName} keeps the proposal you sent.`,
+			fr: (ownerName: string) => `${ownerName} garde la proposition que vous avez envoyée.`
 		}
 	}
 });

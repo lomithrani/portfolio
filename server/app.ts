@@ -15,6 +15,7 @@ import {
   jobs,
   jobImport,
   opportunities,
+  roleProposals,
   perfectJob,
   addresses,
   feedback,
@@ -219,6 +220,7 @@ export const createApp = () =>
     .use(matchingRoutes())
     .use(appointments)
     .use(opportunities)
+    .use(roleProposals)
     // Before jobs: its static /jobs/import routes, then the /jobs/:id ones
     .use(jobImport)
     .use(jobs)

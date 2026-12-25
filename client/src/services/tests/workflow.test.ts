@@ -39,6 +39,8 @@ import {
 	journeyMatch,
 	journeyReturnDomain,
 	journeySummary,
+	meetingNote,
+	meetingProgress,
 	moveStep,
 	mutualInterestJob,
 	mutualInterestNext,
@@ -47,6 +49,9 @@ import {
 	passesJobMatch,
 	pickJobFailure,
 	pickedJob,
+	proposalFailure,
+	proposalJob,
+	reachedOwner,
 	removeStep,
 	requestedJob,
 	requestedJobId,
@@ -58,7 +63,9 @@ import {
 	stepStates,
 	submitFailure,
 	withStepConfig,
-	type Journey
+	type Journey,
+	type JourneyStep,
+	type NoteState
 } from '../workflow';
 import { m } from '../workflow.messages';
 
@@ -274,17 +281,17 @@ describe("the owner's editor", () => {
 	it('sums the journey up in one sentence', () => {
 		const title = (step: { config?: unknown }) => noteContent(step.config).title || undefined;
 		expect(journeySummary(editorSteps('job', 'meeting'))).toBe(
-			'Recruiters select or create a job, then book a meeting.'
+			'Recruiters select or create a job, then book a meeting or send you their proposal.'
 		);
 		expect(journeySummary(editorSteps('meeting'))).toBe(
-			'Recruiters can book a meeting right away.'
+			'Recruiters can book a meeting or send you their proposal right away.'
 		);
 		expect(journeySummary([])).toBe(
 			'Your page for recruiters offers nothing: recruiters are asked to reach out directly.'
 		);
 		const steps = withStepConfig(editorSteps('note', 'note', 'job', 'meeting'), 'note', NOTE);
 		expect(journeySummary(steps, title)).toBe(
-			'Recruiters read a note (“Before you book”), read a note, select or create a job, then book a meeting.'
+			'Recruiters read a note (“Before you book”), read a note, select or create a job, then book a meeting or send you their proposal.'
 		);
 	});
 
@@ -394,18 +401,6 @@ describe("the visitor's journey", () => {
 		expect(journeyIntro('Louis', undefined)).toBe(
 			'Louis does not take meeting requests online right now.'
 		);
-		// A meeting nobody can book: no slot promised, and the steps before it wait
-		expect(journeyIntro('Louis', { before: 0, ...texts }, { closed: true })).toBe(
-			'Louis does not take meeting requests online right now.'
-		);
-		expect(journeyIntro('Louis', { before: 2, ...texts }, { closed: true })).toBe(
-			'Louis does not take meeting requests online right now: the steps open once they do.'
-		);
-		expect(
-			withLocale('fr', () => journeyIntro('Louis', { before: 2, ...texts }, { closed: true }))
-		).toBe(
-			"Louis ne prend pas de demandes de rendez-vous en ligne pour le moment\u00a0: les étapes s'ouvriront dès que ce sera le cas."
-		);
 	});
 
 	it("keeps of the server's journey what anyone signed out gets", () => {
@@ -473,15 +468,19 @@ describe("the visitor's journey", () => {
 		expect(journeyDescription('Louis', [], 1)).toBe(
 			"Louis's page for recruiters. They do not take meeting requests online right now."
 		);
-		// A meeting nobody can book (the owner's calendar has no meeting type): neither the steps nor
-		// a duration are promised, whatever comes before the meeting
-		for (const steps of [gate, DEFAULT_WORKFLOW_STEPS]) {
-			expect(journeyDescription('Louis', steps, 8, { closed: true })).toBe(
-				"Louis's page for recruiters. They do not take meeting requests online right now."
-			);
-		}
-		expect(withLocale('fr', () => journeyDescription('Louis', gate, 8, { closed: true }))).toBe(
-			'La page recruteurs de Louis. Louis ne prend pas de demandes de rendez-vous en ligne pour le moment.'
+		// A meeting nobody can book (the owner's calendar has no meeting type): what the last step
+		// takes then, never a meeting
+		const named = (name: string) => (step: { type: string }) =>
+			step.type === 'meeting' ? name : undefined;
+		expect(journeyDescription('Louis', gate, 8, named('Send your proposal'))).toBe(
+			"On Louis's page for recruiters: read a note, select or create a job, get the job scored, then send your proposal, in about 8 minutes."
+		);
+		expect(
+			withLocale('fr', () =>
+				journeyDescription('Louis', gate, 8, named('Envoyer votre proposition'))
+			)
+		).toBe(
+			"Sur la page recruteurs de Louis\u00a0: lire une note, choisir ou créer une offre, faire noter l'offre, puis envoyer votre proposition, en 8 minutes environ."
 		);
 		expect(withLocale('fr', () => journeyDescription('Louis', [{ type: 'meeting' }], 1))).toBe(
 			'Sur la page recruteurs de Louis\u00a0: réserver un rendez-vous, en une minute environ.'
@@ -616,6 +615,10 @@ describe('the job step', () => {
 		const sharedAt = '2026-11-12T09:30:00.000Z';
 		expect(jobStepNote(undefined, 'open')).toBe('Pick the job you are hiring for, or write it.');
 		expect(jobStepNote({ job: { ...JOB, sharedAt } }, 'done')).toBe('Staff Engineer · Acme');
+		// Shared here, while the last step (a booking or a proposal) has not given it to the owner
+		expect(jobStepNote({ job: { ...JOB, sharedAt } }, 'done', { reached: false })).toBe(
+			'Staff Engineer · Acme: not sent yet.'
+		);
 		expect(jobStepNote({ job: { ...JOB, sharedAt, outdated: true } }, 'done')).toBe(
 			'Staff Engineer · Acme: changed since you shared it.'
 		);
@@ -716,7 +719,7 @@ describe('the job match step', () => {
 			problem: { stepId: 'job-match', field: 'minScore' }
 		});
 		expect(journeySummary(steps)).toBe(
-			'Recruiters select or create a job, get the job scored, then book a meeting.'
+			'Recruiters select or create a job, get the job scored, then book a meeting or send you their proposal.'
 		);
 	});
 
@@ -1013,40 +1016,30 @@ describe('after a mutual interest (matching)', () => {
 		const title = (step: { config?: unknown }) => noteContent(step.config).title || undefined;
 
 		it('names the steps still to do, never the job or the score it holds', () => {
-			expect(
-				mutualInterestNext(gate('pending', heldJob('succeeded')), { booking: true, title })
-			).toEqual(['Still to do before the meeting: read a note (“Before you book”).']);
-			expect(mutualInterestNext(gate('pending', heldJob('succeeded')), { booking: true })).toEqual([
-				'Still to do before the meeting: read a note.'
+			expect(mutualInterestNext(gate('pending', heldJob('succeeded')), { title })).toEqual([
+				'Still to do first: read a note (“Before you book”).'
+			]);
+			expect(mutualInterestNext(gate('pending', heldJob('succeeded')))).toEqual([
+				'Still to do first: read a note.'
 			]);
 		});
 
 		it('says that nothing else is asked once only the meeting is left, and nothing once booked', () => {
-			expect(
-				mutualInterestNext(gate('succeeded', heldJob('succeeded')), { booking: true })
-			).toEqual(['Nothing else is asked of you: pick a time slot below.']);
-			expect(
-				mutualInterestNext(gate('succeeded', heldJob('succeeded'), 'succeeded'), { booking: true })
-			).toEqual([]);
+			expect(mutualInterestNext(gate('succeeded', heldJob('succeeded')))).toEqual([
+				'Nothing else is asked of you: pick a time slot below, or send your proposal without one.'
+			]);
+			expect(mutualInterestNext(gate('succeeded', heldJob('succeeded'), 'succeeded'))).toEqual([]);
 		});
 
 		it('says what brings back a job the step does not hold, never that the meeting is next', () => {
 			// On hold: open it again
-			expect(
-				mutualInterestNext(gate('succeeded', heldJob('pending', 'on_hold')), { booking: true })
-			).toEqual([
+			expect(mutualInterestNext(gate('succeeded', heldJob('pending', 'on_hold')))).toEqual([
 				'Your job is on hold now: this page holds it again once you open it again from its page, and takes no other job meanwhile.'
 			]);
 			// Open: the terms in force are what is missing; the note before it is still to do
-			expect(mutualInterestNext(gate('pending', heldJob('pending')), { booking: true })).toEqual([
+			expect(mutualInterestNext(gate('pending', heldJob('pending')))).toEqual([
 				'Accept the terms of use in force: this page holds your job again once you do, and takes no other job meanwhile.',
-				'Still to do before the meeting: read a note.'
-			]);
-			// Said whether or not the meeting can be booked
-			expect(
-				mutualInterestNext(gate('pending', heldJob('pending', 'on_hold')), { booking: false })
-			).toEqual([
-				'Your job is on hold now: this page holds it again once you open it again from its page, and takes no other job meanwhile.'
+				'Still to do first: read a note.'
 			]);
 		});
 
@@ -1066,9 +1059,9 @@ describe('after a mutual interest (matching)', () => {
 			).toBeUndefined();
 		});
 
-		it('promises no meeting nobody can book, nor one after a step not passed', () => {
-			expect(mutualInterestNext(gate('pending', heldJob('succeeded')), { booking: false })).toEqual(
-				[]
+		it('promises no meeting nobody can book, nor anything after a step not passed', () => {
+			expect(mutualInterestNext(gate('succeeded', heldJob('succeeded')), { closed: true })).toEqual(
+				['Nothing else is asked of you: send your proposal below.']
 			);
 			const failed: Journey = {
 				steps: [
@@ -1077,7 +1070,7 @@ describe('after a mutual interest (matching)', () => {
 					{ id: 'meeting', type: 'meeting', status: 'pending' }
 				]
 			};
-			expect(mutualInterestNext(failed, { booking: true })).toEqual([]);
+			expect(mutualInterestNext(failed)).toEqual([]);
 		});
 
 		it('says what the steps it holds hold, even while a note before them is to do', () => {
@@ -1110,25 +1103,160 @@ describe('after a mutual interest (matching)', () => {
 				],
 				match: MATCH
 			};
-			expect(mutualInterestNext(meetingOnly, { booking: true })).toEqual([
-				'Still to do before the meeting: read a note.'
-			]);
+			expect(mutualInterestNext(meetingOnly)).toEqual(['Still to do first: read a note.']);
 		});
 
 		it('says it in French', () => {
 			const [line] = withLocale('fr', () =>
-				mutualInterestNext(gate('pending', heldJob('succeeded')), { booking: true, title })
+				mutualInterestNext(gate('pending', heldJob('succeeded')), { title })
 			);
 			// French typography: the spaces inside the quotes do not break
 			expect(line.replace(/[\u00a0\u202f]/g, ' ')).toBe(
-				'Reste à faire avant le rendez-vous : lire une note (« Before you book »).'
+				"Reste d'abord à faire : lire une note (« Before you book »)."
 			);
 			const [onHold] = withLocale('fr', () =>
-				mutualInterestNext(gate('succeeded', heldJob('pending', 'on_hold')), { booking: true })
+				mutualInterestNext(gate('succeeded', heldJob('pending', 'on_hold')))
 			);
 			expect(onHold.replace(/[\u00a0\u202f]/g, ' ')).toBe(
 				"Votre offre a maintenant le statut « En pause » : cette page la retient de nouveau dès que vous la rouvrez depuis sa page, et n'en prend pas d'autre d'ici là."
 			);
 		});
+	});
+});
+
+describe('the meeting step', () => {
+	/** Dates are written with spaces that do not break */
+	const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
+	const sentAt = '2026-12-25T10:00:00.000Z';
+
+	it('reads what was booked or sent, and nothing that is not one', () => {
+		expect(meetingProgress({ booked: true, sentAt })).toEqual({
+			booked: true,
+			sentAt,
+			sentApart: false,
+			otherJob: false
+		});
+		expect(meetingProgress({ sentAt, sentApart: true })).toMatchObject({ sentAt, sentApart: true });
+		const nothing = { booked: false, sentApart: false, otherJob: false };
+		expect(meetingProgress({ otherJob: true })).toEqual({ ...nothing, otherJob: true });
+		for (const view of [
+			undefined,
+			null,
+			'booked',
+			{},
+			{ booked: 1, sentAt: 'then', sentApart: true }
+		]) {
+			expect(meetingProgress(view)).toEqual(nothing);
+		}
+	});
+
+	it('says what it asks, or what the visitor did there', () => {
+		expect(meetingNote(undefined, 'open')).toBe(
+			'Pick a time slot that suits you, or send your proposal without one.'
+		);
+		expect(meetingNote(undefined, 'open', { closed: true })).toBe(
+			'Give your name and a few words, then send.'
+		);
+		expect(meetingNote({ otherJob: true }, 'open')).toBe(
+			'What you booked or sent before was not about this job: it is not sent yet.'
+		);
+		expect(meetingNote({ booked: true, sentAt }, 'done')).toBe(
+			'You booked a meeting. You can book another slot.'
+		);
+		// No other slot is offered once nobody can book
+		expect(meetingNote({ booked: true }, 'done', { closed: true })).toBe('You booked a meeting.');
+		expect(plain(meetingNote({ sentAt }, 'done'))).toBe('You sent your proposal on 25 Dec 2026.');
+		expect(plain(withLocale('fr', () => meetingNote({ sentAt }, 'done')))).toBe(
+			'Vous avez envoyé votre proposition le 25 déc. 2026.'
+		);
+	});
+
+	it('still says it once a step before it no longer holds (the job was closed)', () => {
+		const shut: Journey = {
+			steps: [
+				{ id: 'job', type: 'job', status: 'pending' },
+				{ id: 'meeting', type: 'meeting', status: 'succeeded', view: { sentAt } }
+			]
+		};
+		const describe = (step: JourneyStep, state: NoteState) => meetingNote(step.view, state);
+		expect(stepStates(shut)[1]).toBe('locked');
+		expect(plain(stepNote(shut, 1, 'locked', describe))).toBe(
+			'You sent your proposal on 25 Dec 2026.'
+		);
+		// No other slot is offered there: the booking is shut with the step
+		const booked: Journey = {
+			steps: [shut.steps[0], { ...shut.steps[1], view: { booked: true } }]
+		};
+		expect(stepNote(booked, 1, 'locked', describe)).toBe('You booked a meeting.');
+		expect(withLocale('fr', () => stepNote(booked, 1, 'locked', describe))).toBe(
+			'Vous avez réservé un rendez-vous.'
+		);
+		expect(reachedOwner(shut)).toBe(true);
+		expect(reachedOwner({ steps: [] })).toBe(false);
+	});
+
+	it('knows the job a proposal is about, and whether the journey asks for one', () => {
+		const view = {
+			job: { _id: 'a'.repeat(24), title: 'Staff Engineer', company: 'Acme', status: 'open' }
+		};
+		const meeting = { id: 'meeting', type: 'meeting', status: 'pending' as const };
+		const job = { id: 'job', type: 'job', status: 'succeeded' as const, view };
+		expect(proposalJob({ steps: [job, meeting] }, 'meeting')).toEqual({
+			asked: true,
+			job: expect.objectContaining({
+				_id: 'a'.repeat(24),
+				title: 'Staff Engineer',
+				company: 'Acme'
+			}),
+			scored: false
+		});
+		// Scored before it: the owner gets the score too
+		const jobMatch = { id: 'job-match', type: 'job-match', status: 'succeeded' as const };
+		expect(proposalJob({ steps: [job, jobMatch, meeting] }, 'meeting').scored).toBe(true);
+		expect(proposalJob({ steps: [meeting] }, 'meeting')).toEqual({ asked: false, scored: false });
+		// A job step after it says nothing of it
+		expect(proposalJob({ steps: [meeting, job] }, 'meeting')).toEqual({
+			asked: false,
+			scored: false
+		});
+		// A mutual interest's job, with or without a job step
+		const match = {
+			_id: 'c'.repeat(24),
+			job: { _id: 'a'.repeat(24), title: 'Data Engineer' },
+			matchedAt: sentAt
+		};
+		expect(proposalJob({ steps: [meeting], match }, 'meeting')).toEqual({
+			asked: true,
+			job: { _id: 'a'.repeat(24), title: 'Data Engineer' },
+			scored: false
+		});
+	});
+
+	it('says why a proposal was not taken, at the field it is about', () => {
+		const refused = (property: string, message: string) => ({
+			type: 'validation',
+			property,
+			message
+		});
+		expect(proposalFailure(422, refused('input.name', 'Give your name.'))).toEqual({
+			message: 'Give your name.',
+			kind: 'error',
+			field: 'name'
+		});
+		expect(proposalFailure(422, refused('input.message', 'Too long.'))).toMatchObject({
+			field: 'message'
+		});
+		expect(proposalFailure(422, refused('consent', 'Confirm your age')).kind).toBe('terms');
+		// Too many in a day: the API's own words, which say when to come back
+		expect(proposalFailure(429, 'You sent 20 proposals today.')).toEqual({
+			message: 'You sent 20 proposals today.',
+			kind: 'error'
+		});
+		expect(proposalFailure(401, 'Unauthorized').kind).toBe('signed-out');
+		expect(proposalFailure(403, 'Complete the earlier steps first').kind).toBe('locked');
+		expect(proposalFailure(409, 'This hiring journey changed: reload the page').kind).toBe(
+			'changed'
+		);
+		expect(proposalFailure(500, '')).toMatchObject({ kind: 'error' });
 	});
 });

@@ -14,14 +14,15 @@ import {
 	stepManifest,
 	type JobStatus,
 	type PerfectJobCriterion,
+	type RoleProposalField,
 	type WorkflowProblem,
 	type WorkflowStep,
 	type WorkflowStepManifest,
 	type WorkflowStepStatus
 } from 'portfolio-common';
 import { JOB_OF_MUTUAL_INTEREST } from './apiBodies';
-import { isConsentProblem } from './apiErrors';
-import { isNetworkFailure, networkError } from './recruiter';
+import { bodyProperty, isConsentProblem } from './apiErrors';
+import { formatDay, isNetworkFailure, networkError } from './recruiter';
 import { m } from './workflow.messages';
 
 // The hiring journey of a portfolio (portfolio-common's workflow.ts): the steps its owner
@@ -225,16 +226,16 @@ export const journeySummary = <Step extends { type: string }>(
 ): string => {
 	if (steps.length === 0) return m.summary.empty;
 	const phrases = steps.map((step) => {
-		const phrase = stepPhrase(step);
+		const phrase = stepManifest(step.type)?.summary ?? stepPhrase(step);
 		const own = title(step);
 		return own ? m.summary.titled(phrase, own) : phrase;
 	});
 	return phrases.length === 1 ? m.summary.one(phrases[0]) : m.summary.many(phrases);
 };
 
-/** A step's type label as a phrase in a sentence: "book a meeting" */
-const stepPhrase = (step: { type: string }): string => {
-	const label = stepName(step);
+/** A step's type label (or `name`, in place of it) as a phrase in a sentence: "book a meeting" */
+const stepPhrase = (step: { type: string }, name?: string): string => {
+	const label = stepName(step, name);
 	return label.charAt(0).toLowerCase() + label.slice(1);
 };
 
@@ -303,17 +304,14 @@ export const isBareJourney = (journey: Journey): boolean =>
 
 /**
  * What the Hire page says under its title. `goal`: the step the journey leads to, when it leads
- * somewhere: how many steps come before it, and what its type says alone and after them.
- * `closed`: that step cannot be done now (a meeting nobody can book): the owner takes no meeting
- * requests online, and the steps before it wait until they do
+ * somewhere: how many steps come before it, and what its type says alone and after them (what it
+ * says while nobody can book a meeting, when so)
  */
 export const journeyIntro = (
 	ownerName: string,
-	goal: { before: number; alone: string; after: string } | undefined,
-	{ closed = false }: { closed?: boolean } = {}
+	goal: { before: number; alone: string; after: string } | undefined
 ): string => {
-	if (closed && goal && goal.before > 0) return m.intro.closedSteps(ownerName);
-	if (!goal || closed) return m.intro.noGoal(ownerName);
+	if (!goal) return m.intro.noGoal(ownerName);
 	if (goal.before === 0) return goal.alone;
 	return m.intro.stepsFirst(ownerName, goal.before, goal.after);
 };
@@ -337,19 +335,18 @@ export const journeyEffort = <Need extends string>(
  * The Hire page's description (its meta description, and a shared link's): what the journey
  * asks, from the steps as anyone signed out gets them (the server's render), with `minutes`, about
  * how long they take (journeyEffort). `steps` undefined: the journey is not known (left to the
- * browser), the page's description names no step. `closed`: the step the journey leads to cannot
- * be done now (a meeting nobody can book: the owner's calendar has no meeting type), so no step is
- * named nor a duration said, only that the owner takes no meeting requests online
+ * browser), the page's description names no step. `name`: how a step is called when it is not by
+ * its type's label (a meeting nobody can book now: "send your proposal")
  */
-export const journeyDescription = (
+export const journeyDescription = <Step extends { type: string }>(
 	ownerName: string,
-	steps: readonly { type: string }[] | undefined,
+	steps: readonly Step[] | undefined,
 	minutes: number,
-	{ closed = false }: { closed?: boolean } = {}
+	name: (step: Step) => string | undefined = () => undefined
 ): string => {
 	if (!steps) return m.description.unknown(ownerName);
-	if (steps.length === 0 || closed) return m.description.none(ownerName);
-	const phrases = steps.map(stepPhrase);
+	if (steps.length === 0) return m.description.none(ownerName);
+	const phrases = steps.map((step) => stepPhrase(step, name(step)));
 	return plural(
 		minutes,
 		m.description.steps.one(ownerName, phrases),
@@ -358,19 +355,26 @@ export const journeyDescription = (
 };
 
 /**
+ * Where a visitor stands on a step whose line is read: to do, done, or done and shut again since (a
+ * step before it no longer holds: nothing more can be done there now)
+ */
+export type NoteState = 'open' | 'done' | 'shut';
+
+/**
  * The line under a step's name. `describe`: what the step's type says to a visitor it is open
  * to (what it asks, or what they did there); undefined for a type this version does not show.
  * `describeFailed`: what it says to a visitor who did not pass it, when it says more than that.
  * A step a mutual interest of matching holds (the job step's job, the frozen score) says what it
  * holds even while a step before it is to do (a note): it is done for the visitor, only not open yet;
  * the job step whose job does not hold now (on hold, or the terms in force not accepted) says what
- * brings it back, as it does once open
+ * brings it back, as it does once open. The step the journey leads to, done and shut again since
+ * (the job was closed), still says what was booked or sent
  */
 export const stepNote = (
 	journey: Journey,
 	index: number,
 	state: StepState,
-	describe: ((step: JourneyStep, state: 'open' | 'done') => string) | undefined,
+	describe: ((step: JourneyStep, state: NoteState, journey: Journey) => string) | undefined,
 	describeFailed?: (step: JourneyStep) => string
 ): string => {
 	const step = journey.steps[index];
@@ -378,11 +382,14 @@ export const stepNote = (
 	// The owner reads what the step asks of recruiters
 	if (journey.own) return stepManifest(step.type)?.description ?? '';
 	if (state === 'locked' && heldByMutualInterest(step.view)) {
-		return describe(step, step.status === 'succeeded' ? 'done' : 'open');
+		return describe(step, step.status === 'succeeded' ? 'done' : 'open', journey);
+	}
+	if (state === 'locked' && step.status === 'succeeded' && isAccess(step.type)) {
+		return describe(step, 'shut', journey);
 	}
 	if (state === 'locked') return index === 1 ? m.completeStepAbove : m.completeStepsAbove;
 	if (state === 'failed') return describeFailed?.(step) ?? m.notPassed;
-	return describe(step, state);
+	return describe(step, state, journey);
 };
 
 const bodyText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -525,17 +532,22 @@ export const jobLine = (job: { title: string; company?: string }): string =>
 	job.company ? `${job.title} · ${job.company}` : job.title;
 
 /**
- * The line under the job step's name: what it asks, or the job shared (and whether it changed
- * since). A job picked that does not hold: not open anymore, picked before versions were kept (to
- * share again), or open and shared but the recruiter has not accepted the terms in force. The job
- * of a mutual interest (matching) is said so, and, while it does not hold, what brings it back: the
+ * The line under the job step's name: what it asks, or the job shared (whether it changed since,
+ * or that the owner does not have it yet: `reached`, reachedOwner of the journey). A job picked
+ * that does not hold: not open anymore, picked before versions were kept (to share again), or open
+ * and shared but the recruiter has not accepted the terms in force. The job of a mutual interest (matching) is said so, and, while it does not hold, what brings it back: the
  * posting open again (on hold: a job filled, closed or back to draft ends the mutual interest), or
  * the terms in force accepted; never to pick another, which the step does not take while it lasts
  */
-export const jobStepNote = (view: unknown, state: 'open' | 'done'): string => {
+export const jobStepNote = (
+	view: unknown,
+	state: NoteState,
+	{ reached = true }: { reached?: boolean } = {}
+): string => {
 	const job = pickedJob(view);
 	if (state === 'done' && job?.matched) return m.job.matched(jobLine(job));
-	if (state === 'done' && job) return job.outdated ? m.job.outdated(jobLine(job)) : jobLine(job);
+	if (state === 'done' && job?.outdated) return m.job.outdated(jobLine(job));
+	if (state === 'done' && job) return reached ? jobLine(job) : m.job.notSent(jobLine(job));
 	if (!job) return m.job.ask;
 	if (!isPickable(job)) {
 		const status = JOB_STATUS_LABELS[job.status];
@@ -647,17 +659,18 @@ export const mutualInterestJob = (
  * What is left of the journey for the recruiter of a mutual interest (the Hire page's banner), in
  * the order to read: while the job step does not hold the job of the mutual interest, what brings it
  * back (the posting open again, or the terms in force accepted); then, on a journey that leads to a
- * meeting they can book (`booking`: not when nobody can book, which the page says itself), the steps
- * still to do before it, by their type's phrase and the name of their own a step has (`title`: a
- * note's), or that nothing else is asked. Nothing once the meeting is booked: its step says so. The
- * steps the mutual interest holds (the job, the frozen score) are never counted as to do
+ * meeting, the steps still to do before booking it or sending a proposal, by their type's phrase and
+ * the name of their own a step has (`title`: a note's), or that nothing else is asked. `closed`:
+ * nobody can book, only a proposal is left. Nothing once the meeting is booked or the proposal sent:
+ * its step says so. The steps the mutual interest holds (the job, the frozen score) are never counted
+ * as to do
  */
 export const mutualInterestNext = (
 	journey: Journey,
 	{
-		booking,
+		closed = false,
 		title = () => undefined
-	}: { booking: boolean; title?: (step: JourneyStep) => string | undefined }
+	}: { closed?: boolean; title?: (step: JourneyStep) => string | undefined } = {}
 ): string[] => {
 	const goal = goalStepIndex(journey.steps);
 	const before = goal === -1 ? journey.steps : journey.steps.slice(0, goal);
@@ -671,7 +684,7 @@ export const mutualInterestNext = (
 				: m.match.jobNotOpen(JOB_STATUS_LABELS[held.job.status])
 		);
 	}
-	if (!booking || goal === -1 || journey.steps[goal].status === 'succeeded') return lines;
+	if (goal === -1 || journey.steps[goal].status === 'succeeded') return lines;
 	// A step not passed stops the journey there: that step says why
 	if (before.some((step) => step.status === 'failed')) return lines;
 	const left = before
@@ -682,8 +695,94 @@ export const mutualInterestNext = (
 			return own ? m.summary.titled(phrase, own) : phrase;
 		});
 	if (left.length > 0) lines.push(m.match.left(left));
-	else if (!jobWaits) lines.push(m.match.bookNow);
+	else if (!jobWaits) lines.push(closed ? m.match.sendNow : m.match.bookNow);
 	return lines;
+};
+
+// --- Meeting step ------------------------------------------------------------------------
+
+/**
+ * What the visitor did on the meeting step about the job the journey holds now, from the step's
+ * `view`: a meeting booked, a proposal sent (when: an ISO date, the journey's routes go through
+ * portfolioTextApi), or only something about another job (`otherJob`), which the owner has while
+ * this one did not reach them. `sentApart`: the proposal sent was about a job the journey no longer
+ * asks for, and one sent now does not take its place
+ */
+export const meetingProgress = (
+	view: unknown
+): { booked: boolean; sentAt?: string; sentApart: boolean; otherJob: boolean } => {
+	const { booked, sentAt, sentApart, otherJob } = (
+		view && typeof view === 'object' ? view : {}
+	) as Record<string, unknown>;
+	const sent = typeof sentAt === 'string' && !Number.isNaN(Date.parse(sentAt));
+	return {
+		booked: booked === true,
+		...(sent ? { sentAt } : {}),
+		sentApart: sent && sentApart === true,
+		otherJob: otherJob === true
+	};
+};
+
+/**
+ * The line under the meeting step's name: what it asks, or what the visitor did there. `closed`:
+ * nobody can book, the step takes a proposal
+ */
+export const meetingNote = (
+	view: unknown,
+	state: NoteState,
+	{ closed = false }: { closed?: boolean } = {}
+): string => {
+	const { booked, sentAt, otherJob } = meetingProgress(view);
+	if (state !== 'open') {
+		if (sentAt && !booked) return m.meeting.sent(formatDay(sentAt));
+		// Another slot is offered only where one can be booked now
+		return closed || state === 'shut' ? m.meeting.bookedOnly : m.meeting.booked;
+	}
+	if (otherJob) return m.meeting.otherJob;
+	return closed ? m.meeting.askClosed : m.meeting.ask;
+};
+
+/**
+ * What a proposal sent from the step `stepId` is about: the job of the mutual interest when there
+ * is one, else the one shared on the journey's job step before it. `asked`: the journey asks for a
+ * job (the proposal then needs no message: portfolio-common's parseRoleProposal). `scored`: the
+ * journey scores it before, and the owner gets the score too
+ */
+export const proposalJob = (
+	journey: Journey,
+	stepId: string
+): { asked: boolean; job?: { _id: string; title: string; company?: string }; scored: boolean } => {
+	const index = journey.steps.findIndex((step) => step.id === stepId);
+	const before = journey.steps.slice(0, Math.max(index, 0));
+	const scored = before.some((step) => step.type === 'job-match');
+	const matched = journeyMatch(journey.match)?.job;
+	if (matched) return { asked: true, job: matched, scored };
+	const jobStep = before.findLast((step) => step.type === 'job');
+	const job = jobStep && pickedJob(jobStep.view);
+	return { asked: jobStep !== undefined, ...(job ? { job } : {}), scored };
+};
+
+/** Whether what the journey leads to was done: until then the owner has nothing of what was shared */
+export const reachedOwner = (journey: Journey): boolean =>
+	journey.steps[goalStepIndex(journey.steps)]?.status === 'succeeded';
+
+/**
+ * What a proposal the API did not take means. `terms`: the account has not accepted the terms in
+ * force (a 422 on `consent`: the form asks for them); `field`: the field a 422 is about. A 429 (too
+ * many in a day) is said in the API's own words
+ */
+export const proposalFailure = (
+	status: number | undefined,
+	value: unknown
+): StepFailure<'terms'> & { field?: RoleProposalField } => {
+	if (isNetworkFailure(value)) return submitFailure(status, value);
+	if (isConsentProblem(status, value)) return { message: m.meeting.terms, kind: 'terms' };
+	if (status === 429) return { message: bodyText(value) || m.submit.failed, kind: 'error' };
+	const failure = submitFailure(status, value);
+	const property = status === 422 ? bodyProperty(value) : undefined;
+	if (property === 'input.name') return { ...failure, field: 'name' };
+	if (property === 'input.message') return { ...failure, field: 'message' };
+	return failure;
 };
 
 // --- Note step ---------------------------------------------------------------------------

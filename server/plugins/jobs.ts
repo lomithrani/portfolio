@@ -31,6 +31,7 @@ import {
   toRecruiterJobDto
 } from '../services/jobMatching';
 import type { RecruiterJobPostingDto } from '../services/jobMatching';
+import { dropProposedVersions } from '../services/roleProposals';
 import { dropVisitorProgress } from '../services/workflows';
 import { pickedJobId } from '../services/workflowSteps/job';
 import { JOB_CHANGED } from '../protocol';
@@ -43,7 +44,8 @@ import { JOB_CHANGED } from '../protocol';
 // by picking it on a candidate's Hire page (the job step). Once opened, a
 // posting's terms (what the perfect job scores) are locked: an edit that
 // changes them answers 409 (services/jobPostings.ts, requireUnchangedTerms).
-// Deleting a posting deletes the versions of it shared on journeys too.
+// Deleting a posting deletes the versions of it shared on journeys too, and
+// those its recruiter sent without booking a time (services/roleProposals.ts).
 // Matching (Path 2): a posting can be created in it (POST /jobs's `matching`),
 // and what a status change, an edit or a deletion does to its matches is
 // services/jobMatching.ts's, whatever the MATCHING flag (the switch itself,
@@ -176,6 +178,8 @@ export const jobs = new Elysia()
     // one, which nothing reads once the posting is gone): the step is to do again, as it was
     const jobId = job._id.toString();
     await dropVisitorProgress(userId, (data) => pickedJobId(data) === jobId);
+    // So do the versions they sent candidates without booking a time: who wrote, and what, stays
+    await dropProposedVersions(job._id);
     // Its matches too: decisions, mutual interests and what each side saw
     await afterJobDeleted(job._id);
     return { id };

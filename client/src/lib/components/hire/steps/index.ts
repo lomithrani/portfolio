@@ -3,8 +3,10 @@ import {
 	jobMatchMinScore,
 	jobMatchNote,
 	jobStepNote,
+	meetingNote,
 	noteContent,
-	pickedJob
+	pickedJob,
+	reachedOwner
 } from '#services/workflow.ts';
 import JobMatchSettings from './JobMatchSettings.svelte';
 import JobMatchStep from './JobMatchStep.svelte';
@@ -36,7 +38,8 @@ const CLIENT_STEPS: Record<string, ClientStep> = {
 	},
 	job: {
 		Visitor: JobStep,
-		note: (step, state) => jobStepNote(step.view, state),
+		note: (step, state, journey) =>
+			jobStepNote(step.view, state, { reached: !journey || reachedOwner(journey) }),
 		wantsOpen: (step, address) => asksForAnotherJob(step.view, address),
 		// The job of a mutual interest is not changed here while it lasts: the step only shows it
 		reopenLabel: (step) => (pickedJob(step.view)?.matched ? undefined : m.job.reopen),
@@ -66,8 +69,9 @@ const CLIENT_STEPS: Record<string, ClientStep> = {
 	},
 	meeting: {
 		Visitor: MeetingStep,
-		note: (_step, state) => (state === 'done' ? m.meeting.booked : m.meeting.ask),
-		// Booked signed out when it is the whole journey: a name and an email address
+		note: (step, state) => meetingNote(step.view, state),
+		// Booked signed out when it is the whole journey: a name and an email address. A proposal
+		// needs a session, which the step says where it is sent
 		effort: { asks: () => m.meeting.asks, minutes: 2 },
 		// Read when shown: the texts are the visitor's language
 		goal: {
@@ -78,15 +82,37 @@ const CLIENT_STEPS: Record<string, ClientStep> = {
 				return m.meeting.goal.after;
 			},
 			next: (ownerName) => m.meeting.goal.next(ownerName),
-			// Offered only while the owner's calendar has a meeting type to book
 			booking: true
+		},
+		// The owner's calendar has no meeting type to book: a proposal is what the step takes
+		closed: {
+			get name() {
+				return m.meeting.closed.name;
+			},
+			note: (step, state) => meetingNote(step.view, state, { closed: true }),
+			effort: { asks: () => m.meeting.closed.asks, minutes: 2, needs: ['googleAccount'] },
+			goal: {
+				get alone() {
+					return m.meeting.closed.goal.alone;
+				},
+				get after() {
+					return m.meeting.closed.goal.after;
+				},
+				next: (ownerName) => m.meeting.closed.goal.next(ownerName),
+				booking: true
+			}
 		}
 	}
 };
 
-/** What a step type shows; undefined for a type this version does not have */
-export const clientStep = (type: string): ClientStep | undefined =>
-	Object.hasOwn(CLIENT_STEPS, type) ? CLIENT_STEPS[type] : undefined;
+/**
+ * What a step type shows; undefined for a type this version does not have. `closed`: nobody can book
+ * a meeting with the owner now, what the type says then takes its place
+ */
+export const clientStep = (type: string, closed = false): ClientStep | undefined => {
+	const entry = Object.hasOwn(CLIENT_STEPS, type) ? CLIENT_STEPS[type] : undefined;
+	return closed && entry?.closed ? { ...entry, ...entry.closed } : entry;
+};
 
 /** Every step type the client has */
 export const clientStepTypes = (): string[] => Object.keys(CLIENT_STEPS);

@@ -12,6 +12,7 @@ import type { MutualInterest } from '../mutualInterests';
 import { rateLimitKey, takeRateLimit } from '../rateLimit';
 import type { RateLimit } from '../rateLimit';
 import { requireRecruiterSpace } from '../recruiters';
+import { updateProposedVersion } from '../roleProposals';
 import type { ServerStep, StepContext } from './types';
 import { inputFields, storedDate } from './types';
 import { m } from './steps.messages';
@@ -311,8 +312,12 @@ export const jobStep: ServerStep<Record<string, never>, JobStepData, JobStepView
       }
     }
     const selectedAt = new Date();
+    const job = posting._id.toString();
     // (A posting has its dates: written by hand without them, the share is dated instead)
-    return { job: posting._id.toString(), selectedAt, version: storedDate(posting.updatedAt) ?? selectedAt, posting: snapshot };
+    const version = storedDate(posting.updatedAt) ?? selectedAt;
+    // One sent to the owner already (services/roleProposals.ts): they keep the version shared last
+    await updateProposedVersion({ ownerId, visitorId }, { _id: job, posting: snapshot, version, sharedAt: selectedAt });
+    return { job, selectedAt, version, posting: snapshot };
   },
   // What the meeting is about (the version shared), and the job's private page (web client's
   // /opportunities/:id): the owner reads that version there signed in, its recruiter is sent on to

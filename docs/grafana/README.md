@@ -25,6 +25,12 @@ Nothing identifies a visitor: these are counts of records and of requests the se
 handle. There is no view counter in the browser, so the dashboards cannot tell a signed-in visitor
 from an anonymous one, and what is counted where pages are rendered includes crawlers.
 
+A proposal sent without a booking has no count of its own: it is a `POST
+/workflow/domains/:domainName/steps/:stepId`, as every step a visitor submits (the one-portfolio
+dashboard's journey steps), and `portfolio_records` has no kind for them. Reading them is `GET
+/proposals`, and the account menu's count `GET /proposals/unseen`, asked again each time a page is
+shown to a signed-in account with a portfolio: page loads, not proposals.
+
 The page for recruiters (the Hire page) is rendered on the server, crawlers and link previews
 included: that render asks the API for the journey and the meeting types with the header
 `x-portfolio-render: server` (`client/src/routes/[domain]/hire/+page.server.ts`), which the API's

@@ -88,7 +88,10 @@ variables only (PublisherDetails).
 	include:
 </p>
 <ol>
-	<li>the exact address (URL) of the content, and where on the page it is if the page is long;</li>
+	<li>
+		the exact address (URL) of the content, and where on the page it is if the page is long; for a
+		proposal sent to you, which has no address of its own, who sent it and when;
+	</li>
 	<li>why you believe it is illegal, with enough detail for us to understand it;</li>
 	<li>
 		your name and email address (not required when the report concerns child sexual abuse material);

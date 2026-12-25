@@ -16,8 +16,8 @@
 // client/tests/landing.test.ts that sets a portfolio up with nothing answered in the browser but
 // what would ask Google (the gate from "Get started", the perfect job's essentials, the landing card then ready): it sets back
 // what it changes at its start, so a run never depends on the one before; it has a calendar
-// (a placeholder grant, a meeting type with hours), which counts on a site that takes Google
-// Calendar. The candidate 'e2e.candidate@example.com' (no domain, no
+// (a placeholder grant, a meeting type with hours), done on a site that takes Google Calendar and
+// never counted. The candidate 'e2e.candidate@example.com' (no domain, no
 // recruiter space, no acceptance of the terms) is signed in as by client/tests/account.test.ts,
 // claim-consent.test.ts, feedback.test.ts, recruiter.test.ts, hire-journey.test.ts, job-view.test.ts
 // and the signed-in steps of landing.test.ts; the tests that would change it (accepting the terms,
@@ -84,6 +84,7 @@ import {
   Match,
   PerfectJob,
   RateLimitCounter,
+  RoleProposal,
   Skill,
   User,
   Workflow,
@@ -144,7 +145,7 @@ for (const owner of owners) {
   );
 
   // A calendar recruiters can book in, on a site that takes Google Calendar (GOOGLE_CLIENT_SECRET
-  // set, as CI's API is for the files of matching): the landing page's ready state then counts it
+  // set, as CI's API is for the files of matching): the Get started tab then shows it
   // done. A grant as the API stores it once connected, a placeholder nothing ever sends to Google
   // (client/tests/landing.test.ts answers in the browser the admin page's calendar requests that
   // would), and a meeting type with hours; set on every run
@@ -423,7 +424,12 @@ await WorkflowInstance.deleteMany({ owner: { $in: matchCandidateIds } });
 // of an hour (MATCHING_FEED_READS of services/matchFeeds.ts, 'matching-feed:') and the decisions of
 // a day (MATCHING_DECISIONS of services/matches.ts, 'matching-decision:'): keyed by a hash of the
 // account, they are cleared for every account of the e2e database
-await RateLimitCounter.deleteMany({ _id: /^(job-share|discovery-grant|matching-feed|matching-decision):/ });
+await RateLimitCounter.deleteMany({ _id: /^(job-share|discovery-grant|matching-feed|matching-decision|role-proposal):/ });
+
+// What the e2e recruiter sent from a page for recruiters without booking a time (their proposals,
+// services/roleProposals.ts, counted per account and per UTC day, 'role-proposal:' above): every run
+// starts from none, whoever they went to
+await RoleProposal.deleteMany({ visitor: recruiter._id });
 
 // The curated skills of the catalogue, with their categories, families and aliases
 await seedSkillCatalogue();

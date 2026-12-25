@@ -30,7 +30,7 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { MINIMUM_AGE } from 'portfolio-common';
+	import { MINIMUM_AGE, ROLE_PROPOSAL_LIMITS } from 'portfolio-common';
 	import ContactEmail from '../ContactEmail.svelte';
 	import LegalDocLink from '../LegalDocLink.svelte';
 	import PublisherDetails from '../PublisherDetails.svelte';
@@ -69,6 +69,11 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 			Ce que vous mettez dans votre portfolio est public : toute personne qui a son adresse peut le
 			lire, c'est le principe du site. Nous demandons aux moteurs de recherche de ne pas le
 			référencer. Ne publiez pas ce que vous souhaitez garder privé.
+		</li>
+		<li>
+			Si vous envoyez une proposition depuis une page recruteurs, nous conservons votre nom, votre
+			message et l'offre envoyée avec eux, pendant {ROLE_PROPOSAL_LIMITS.retentionMonths} mois au plus.
+			Le propriétaire de cette page les lit, avec l'adresse e-mail de votre compte.
 		</li>
 		<li>
 			Si vous importez un CV, le PDF est envoyé à Anthropic (États-Unis) pour rédiger vos
@@ -220,13 +225,14 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	comportant un critère de trajet.
 </p>
 
-<h4 id="data-journey">Parcours de recrutement et rendez-vous</h4>
+<h4 id="data-journey">Parcours de recrutement, rendez-vous et propositions</h4>
 <p>
 	Le propriétaire d'un portfolio peut demander aux visiteurs de suivre des étapes avant de réserver
-	un rendez-vous (lire une note, choisir l'une de leurs offres d'emploi, puis réserver). Pour un
-	visiteur connecté, nous enregistrons sa progression dans chaque parcours : les étapes terminées et
-	leur date, l'offre choisie, et la date de réservation d'un rendez-vous. L'offre choisie est
-	conservée telle qu'elle était quand le recruteur l'a partagée : c'est cette version que lit le
+	un rendez-vous ou d'envoyer une proposition (lire une note, choisir l'une de leurs offres
+	d'emploi, puis réserver ou envoyer). Pour un visiteur connecté, nous enregistrons sa progression
+	dans chaque parcours : les étapes terminées et leur date, l'offre choisie, ainsi que la date de
+	réservation d'un rendez-vous ou d'envoi d'une proposition, et l'offre concernée. L'offre choisie
+	est conservée telle qu'elle était quand le recruteur l'a partagée : c'est cette version que lit le
 	propriétaire du portfolio et, si son parcours note les offres, celle qui est notée. Une
 	modification ultérieure de l'offre ne change ni l'une ni l'autre tant que le recruteur ne l'a pas
 	partagée à nouveau dans ce parcours. Elle est conservée avec la progression (voir
@@ -234,21 +240,41 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 </p>
 <p>
 	Pour réserver un rendez-vous, vous indiquez votre <strong>nom</strong>, votre
-	<strong>adresse e-mail</strong> et, si vous le souhaitez, une note. Ils ne sont pas enregistrés dans
-	notre base de données : ils sont envoyés à l'agenda Google du propriétaire du portfolio, qui crée l'événement
-	avec vous comme invité et vous envoie l'invitation par e-mail. Le propriétaire du portfolio est aussi
-	invité, avec l'adresse e-mail de son compte, pour recevoir l'invitation lui aussi : chacun de vous voit
-	l'adresse de l'autre dans l'invitation. L'invitation contient aussi les éléments des étapes précédentes
-	(par exemple l'intitulé, l'entreprise et le lien de l'offre choisie). Ce lien ouvre une page privée
-	de ce site : seuls le recruteur et les propriétaires de portfolio dans le parcours desquels le recruteur
-	a choisi cette offre peuvent l'ouvrir, une fois connectés (chaque propriétaire y lit la version partagée
-	dans son parcours), chaque propriétaire seulement tant qu'il s'agit de la dernière offre choisie par
-	le recruteur dans son parcours et qu'elle n'est pas un brouillon ; toute autre personne à qui l'invitation
-	parvient lit qu'elle n'est pas partagée avec elle. Nous ne gardons qu'une réservation du créneau (l'horaire,
-	l'agenda, l'identifiant de l'événement, son lien Google Meet et une empreinte de votre adresse e-mail
-	calculée avec une clé secrète) et, si vous réservez en étant connecté, votre compte, pour que le rendez-vous
-	figure parmi vos prochains rendez-vous dans votre espace recruteur, avec son lien pour le rejoindre.
-	Elle est supprimée automatiquement à la fin du créneau ou à l'annulation du rendez-vous.
+	<strong>adresse e-mail</strong> et, si vous le souhaitez, une note. Pour une réservation, ils ne sont
+	pas enregistrés dans notre base de données : ils sont envoyés à l'agenda Google du propriétaire du portfolio,
+	qui crée l'événement avec vous comme invité et vous envoie l'invitation par e-mail. Le propriétaire
+	du portfolio est aussi invité, avec l'adresse e-mail de son compte, pour recevoir l'invitation lui aussi
+	: chacun de vous voit l'adresse de l'autre dans l'invitation. L'invitation contient aussi les éléments
+	des étapes précédentes (par exemple l'intitulé, l'entreprise et le lien de l'offre choisie). Ce lien
+	ouvre une page privée de ce site : seuls le recruteur et les propriétaires de portfolio dans le parcours
+	desquels le recruteur a choisi cette offre peuvent l'ouvrir, une fois connectés (chaque propriétaire
+	y lit la version partagée avec lui), chaque propriétaire seulement tant qu'il s'agit de la dernière
+	offre choisie par le recruteur dans son parcours, ou tant qu'il garde une proposition à son sujet, et
+	jamais tant qu'elle est un brouillon ; toute autre personne à qui l'invitation parvient lit qu'elle
+	n'est pas partagée avec elle. Nous ne gardons qu'une réservation du créneau (l'horaire, l'agenda, l'identifiant
+	de l'événement, son lien Google Meet et une empreinte de votre adresse e-mail calculée avec une clé
+	secrète) et, si vous réservez en étant connecté, votre compte, pour que le rendez-vous figure parmi
+	vos prochains rendez-vous dans votre espace recruteur, avec son lien pour le rejoindre. Elle est supprimée
+	automatiquement à la fin du créneau ou à l'annulation du rendez-vous.
+</p>
+<p>
+	Un visiteur connecté peut aussi envoyer au propriétaire du portfolio une <strong
+		>proposition</strong
+	>, sans réserver de créneau. Vous indiquez votre <strong>nom</strong> et un
+	<strong>message</strong>
+	(facultatif lorsque le parcours a demandé une offre d'emploi). Contrairement aux informations d'une
+	réservation, ils sont <strong>enregistrés dans notre base de données</strong>, avec l'offre
+	choisie (la dernière version que vous avez partagée avec ce propriétaire), sa note lorsque le
+	parcours note les offres, et la date. Seul le propriétaire du portfolio peut lire la proposition,
+	une fois connecté, sur ce site, même si vous choisissez ensuite une autre offre dans son parcours.
+	Il la voit avec
+	<strong>l'adresse e-mail de votre compte</strong>, celle que Google a vérifiée : vous ne la
+	saisissez pas, elle vous est montrée avant l'envoi, et elle est lue dans votre compte lorsque le
+	propriétaire ouvre sa liste, sans être recopiée dans la proposition. Le site n'envoie aucun e-mail
+	au sujet d'une proposition : un propriétaire qui répond vous écrit depuis sa propre messagerie, en
+	dehors de ce site. Une proposition envoyée de nouveau au même propriétaire au sujet de la même
+	offre remplace la précédente. Voir les
+	<a class="link-text" href="#retention">durées de conservation</a>.
 </p>
 
 <h4 id="data-perfect-job">Votre poste idéal (privé)</h4>
@@ -326,7 +352,9 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	rendez-vous, consultations des disponibilités, vérifications d'adresse de portfolio) par adresse
 	IP et par adresse e-mail. Les compteurs ne stockent qu'une empreinte de l'adresse calculée avec
 	une clé secrète, jamais l'adresse elle-même, et sont supprimés automatiquement à la fin de leur
-	période (d'une heure à 30 jours).
+	période (d'une heure à 30 jours). Nous comptons aussi les propositions que chaque compte envoie
+	par jour, avec un compteur identifié par une empreinte de l'identifiant de votre compte, supprimé
+	de la même façon.
 </p>
 <p>
 	Nos serveurs tiennent un journal des requêtes qu'ils traitent (méthode, route, statut et erreurs),
@@ -384,8 +412,8 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 			</tr>
 			<tr>
 				<td>
-					Progression dans les parcours et réservation de rendez-vous, y compris l'envoi de vos
-					coordonnées à l'agenda du propriétaire du portfolio
+					Progression dans les parcours, réservation de rendez-vous et envoi de propositions, y
+					compris la transmission de vos coordonnées au propriétaire du portfolio ou à son agenda
 				</td>
 				<td>Contrat, ou mesures précontractuelles prises à votre demande, art. 6(1)(b)</td>
 			</tr>
@@ -435,9 +463,12 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 				</td>
 				<td>
 					Intérêt légitime, art. 6(1)(f) : garder le site sûr et disponible, empêcher les
-					réservations abusives et l'abus des imports par IA, qui sont payants. Les données sont
-					minimales, remplacées par une empreinte lorsque c'est possible et conservées peu de temps
-					; vous pouvez vous y opposer (voir <a class="link-text" href="#rights">vos droits</a>)
+					réservations et les propositions abusives, ainsi que l'abus des imports par IA, qui sont
+					payants. Les données sont minimales, remplacées par une empreinte lorsque c'est possible
+					et conservées peu de temps ; vous pouvez vous y opposer (voir <a
+						class="link-text"
+						href="#rights">vos droits</a
+					>)
 				</td>
 			</tr>
 			<tr>
@@ -467,7 +498,8 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 		visiteur qui réserve un rendez-vous, avec les éléments des étapes précédentes du parcours (comme
 		l'intitulé et l'entreprise de l'offre choisie par un recruteur), dans l'invitation de leur
 		agenda Google ; et l'offre qu'un recruteur a choisie dans leur parcours, telle qu'il l'a
-		partagée, sur sa page privée (voir
+		partagée, sur sa page privée ; le nom, le message et l'adresse e-mail du compte d'un visiteur
+		qui leur envoie une proposition, avec l'offre envoyée et sa note, sur ce site (voir
 		<a class="link-text" href="#data-journey">parcours de recrutement</a>).
 	</li>
 	<li>
@@ -620,6 +652,18 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 				</td>
 			</tr>
 			<tr>
+				<td>
+					Propositions envoyées depuis une page recruteurs (nom, message, dernière version partagée
+					de l'offre et sa note)
+				</td>
+				<td>
+					{ROLE_PROPOSAL_LIMITS.retentionMonths} mois au plus après leur dernier envoi. Avant cela, jusqu'à
+					ce que le propriétaire du portfolio les retire, ou que l'un de vous deux supprime son compte.
+					Lorsque le recruteur supprime l'offre, sa version et sa note sont supprimées aussi ; le nom
+					et le message restent
+				</td>
+			</tr>
+			<tr>
 				<td>PDF de CV et d'offres d'emploi</td>
 				<td>
 					Non conservés par nous. Anthropic ne garde les données de son API que pendant une durée
@@ -694,10 +738,10 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 		>la page de votre compte</a
 	>
 	est immédiate : votre compte, votre portfolio et ses expériences, votre parcours de recrutement et la
-	progression de ses visiteurs, votre progression dans d'autres parcours, vos agendas et réservations
-	de rendez-vous, ainsi que vos offres d'emploi sont aussitôt retirés de notre base de données, les jetons
-	Google Agenda sont supprimés et nous demandons à Google de révoquer l'accès (vous pouvez le vérifier
-	dans les
+	progression de ses visiteurs, votre progression dans d'autres parcours, les propositions que vous avez
+	envoyées et reçues, vos agendas et réservations de rendez-vous, ainsi que vos offres d'emploi sont aussitôt
+	retirés de notre base de données, les jetons Google Agenda sont supprimés et nous demandons à Google
+	de révoquer l'accès (vous pouvez le vérifier dans les
 	<a class="link-text" href={LINKS.googlePermissions} rel="noopener noreferrer"
 		>autorisations de votre compte Google</a
 	>), et l'adresse de votre portfolio redevient disponible. Ce qui reste : les noms de compétences
@@ -717,14 +761,16 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	<li>
 		les <strong>rectifier</strong> : vous modifiez vous-même votre portfolio et vos offres (une fois une
 		offre ouverte, sa rémunération et ses conditions ne peuvent plus être modifiées : supprimez-la, ou
-		écrivez-nous) ; votre adresse e-mail est celle de votre compte Google ;
+		écrivez-nous) ; vous corrigez une proposition en l'envoyant de nouveau ; votre adresse e-mail est
+		celle de votre compte Google ;
 	</li>
 	<li>
 		les <strong>effacer</strong> : supprimez vous-même votre compte depuis
 		<a class="link-text" href={resolve('/(site)/account')}>la page de votre compte</a>, ou
 		demandez-le-nous ; les suggestions d'étapes et les avis publiés sur GitHub, ainsi que les noms
 		de compétences conservés dans le catalogue partagé, ne sont pas retirés avec votre compte :
-		demandez-le-nous pour ceux-là ;
+		demandez-le-nous pour ceux-là. Pour faire retirer une proposition que vous avez envoyée tout en
+		gardant votre compte, écrivez-nous ;
 	</li>
 	<li>en <strong>limiter</strong> le traitement ;</li>
 	<li>
@@ -754,7 +800,10 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	Un compte Google est nécessaire pour vous connecter : sans lui, vous pouvez lire un portfolio dont
 	vous avez l'adresse, mais pas en créer un ni rédiger d'offre d'emploi. La réservation d'un
 	rendez-vous nécessite votre nom et votre adresse e-mail, dont le propriétaire du portfolio a
-	besoin pour vous rencontrer. Tout le reste, y compris l'import de CV, est facultatif.
+	besoin pour vous rencontrer. L'envoi d'une proposition nécessite un compte Google, à l'adresse
+	duquel le propriétaire peut vous répondre, et votre nom ; un message est aussi nécessaire lorsque
+	le parcours ne demande pas d'offre d'emploi. Tout le reste, y compris l'import de CV, est
+	facultatif.
 </p>
 
 <h3 id="ai">IA et décisions automatisées</h3>
@@ -793,9 +842,9 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 <p>
 	Le site ne s'adresse pas aux personnes de moins de {MINIMUM_AGE} ans ou n'ayant pas atteint l'âge légal
 	minimum pour travailler dans leur pays. Le confirmer est exigé lors de l'inscription depuis la page
-	d'accueil, de la création d'un portfolio ou de l'ouverture de l'espace recruteur, et utiliser un compte
-	signifie que vous remplissez ces conditions. Si nous apprenons qu'un compte appartient à une personne
-	plus jeune, nous le supprimons. Les parents et tuteurs peuvent nous écrire à <ContactEmail
+	d'accueil, de la création d'un portfolio, de l'ouverture de l'espace recruteur ou de l'envoi d'une proposition,
+	et utiliser un compte signifie que vous remplissez ces conditions. Si nous apprenons qu'un compte appartient
+	à une personne plus jeune, nous le supprimons. Les parents et tuteurs peuvent nous écrire à <ContactEmail
 		{publisher}
 		{lang}
 	/> pour en demander la suppression.
@@ -867,8 +916,10 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	<li>
 		<strong>Connexion avec Google</strong> : nous recevons l'identifiant de votre compte Google, votre
 		adresse e-mail, votre nom et votre photo dans un jeton signé, et ne conservons que l'identifiant et
-		l'adresse e-mail, pour créer votre compte, vous connecter et, si vous proposez des rendez-vous, vous
-		inviter à ceux qui sont réservés avec vous.
+		l'adresse e-mail, pour créer votre compte, vous connecter, préremplir votre adresse lorsque vous réservez
+		un rendez-vous (vous pouvez la changer), vous inviter aux rendez-vous réservés avec vous si vous en
+		proposez et, si vous envoyez une proposition, montrer votre adresse au propriétaire du portfolio à
+		qui vous l'envoyez, pour qu'il puisse vous répondre.
 	</li>
 	<li>
 		<strong>Google Agenda</strong>, uniquement pour les propriétaires de portfolio qui le connectent
@@ -882,7 +933,8 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 		Les données reçues de Google ne sont pas utilisées à des fins publicitaires, ne sont pas
 		vendues, ne sont pas transférées à des courtiers en données, ne sont pas envoyées à Anthropic ni
 		à aucun autre modèle d'IA et ne servent pas à entraîner de modèles d'IA. Personne ne les lit,
-		sauf avec votre accord, pour des raisons de sécurité ou pour respecter la loi.
+		sauf avec votre accord (comme lorsque vous réservez un rendez-vous ou envoyez une proposition),
+		pour des raisons de sécurité ou pour respecter la loi.
 	</li>
 	<li>
 		Les jetons Google Agenda sont conservés dans notre base de données pour qu'une réservation
@@ -902,7 +954,7 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	Lorsque nous modifions cette politique de manière importante, nous mettons à jour sa date et sa
 	version, vous en informons sur le site ou par e-mail avant que la modification ne s'applique, et
 	vous demandons d'accepter les nouvelles conditions lors de votre prochaine inscription ou création
-	d'un portfolio, avant d'utiliser de nouveau l'espace recruteur, ou depuis la page de votre compte.
-	Cette version s'applique depuis le
+	d'un portfolio, avant d'utiliser de nouveau l'espace recruteur ou d'envoyer une proposition, ou
+	depuis la page de votre compte. Cette version s'applique depuis le
 	{legalLastUpdated(lang)}.
 </p>

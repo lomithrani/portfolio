@@ -95,8 +95,10 @@ describe('status', () => {
 		);
 	});
 
-	it('says that deleting a posting cannot be undone', () => {
-		expect(m.deleteJob).toBe('This cannot be undone.');
+	it('says that deleting a posting cannot be undone, and what stays where it was sent', () => {
+		expect(m.deleteJob).toMatch(/^This cannot be undone\./);
+		// Who wrote stays with the owner, never the job description (dropProposedVersions)
+		expect(m.deleteJob).toMatch(/keeps your name.*, not the job description\.$/);
 	});
 });
 

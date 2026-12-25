@@ -139,7 +139,7 @@ const JOB_LINE = `${JOB_TITLE} · E2E Matching Corp`;
 const INTEREST = '65e2e00000000000000000e1';
 
 /** What the meeting says happens once it is booked (as "Before you start" says it) */
-const AFTER_BOOKING = `Once you book, you receive a calendar invitation by email, and the meeting goes into ${CANDIDATE_DOMAIN}'s calendar: only then do they get your name and email address.`;
+const AFTER_BOOKING = `Once you book, you receive a calendar invitation by email, and the meeting goes into ${CANDIDATE_DOMAIN}'s calendar. If you send your proposal instead, ${CANDIDATE_DOMAIN} reads it on Portfolio. Only then do they get your name and email address.`;
 
 /**
  * The journey of the candidate's page for recruiters as the API answers it to the recruiter of a
@@ -653,7 +653,9 @@ test.describe("the candidate's page for recruiters of a mutual interest", () => 
 		await expect(banner).toContainText(
 			`The job description was edited since: ${CANDIDATE_DOMAIN} keeps the version they said yes to.`
 		);
-		await expect(banner).toContainText('Nothing else is asked of you: pick a time slot below.');
+		await expect(banner).toContainText(
+			'Nothing else is asked of you: pick a time slot below, or send your proposal without one.'
+		);
 		// What happens once booked: only then does the owner get the recruiter's name and address
 		await expect(banner.locator('[data-match-after-booking]')).toHaveText(AFTER_BOOKING);
 		// Never a bare "match" (it names the score), never an email promised but the calendar's
@@ -755,9 +757,7 @@ test.describe("the candidate's page for recruiters of a mutual interest", () => 
 		note = 'pending';
 		await gotoHydrated(page, `/${CANDIDATE_DOMAIN}/hire`);
 		await expect(banner).toContainText(reopen);
-		await expect(banner).toContainText(
-			`Still to do before the meeting: read a note (“${NOTE_TITLE}”).`
-		);
+		await expect(banner).toContainText(`Still to do first: read a note (“${NOTE_TITLE}”).`);
 		await expect(job).toContainText(
 			`${JOB_TITLE} is on hold now: this page holds it again once you open it again.`
 		);
@@ -834,7 +834,7 @@ test.describe("the candidate's page for recruiters of a mutual interest", () => 
 		await openAsRecruiter(page, `/${CANDIDATE_DOMAIN}/hire`);
 
 		const banner = page.locator(`[data-match-banner="${INTEREST}"]`);
-		await expect(banner).toContainText('The meeting invitation names that job.');
+		await expect(banner).toContainText('The meeting invitation, or your proposal, names that job.');
 		await expect(banner).not.toContainText('This page holds that job for you');
 		await banner.getByRole('button', { name: 'End it' }).click();
 		await page
@@ -1051,9 +1051,7 @@ test.describe('with matching on', () => {
 		await expect(banner).toContainText(
 			`You and ${CANDIDATE_DOMAIN} are both interested in ${JOB_LINE} (since`
 		);
-		await expect(banner).toContainText(
-			`Still to do before the meeting: read a note (“${NOTE_TITLE}”).`
-		);
+		await expect(banner).toContainText(`Still to do first: read a note (“${NOTE_TITLE}”).`);
 		await expect(journeyStep(page, 'Select or create a job')).toContainText(
 			`${JOB_LINE}: the job you are both interested in.`
 		);
@@ -1063,7 +1061,9 @@ test.describe('with matching on', () => {
 		const note = journeyStep(page, NOTE_TITLE);
 		await note.getByRole('button', { name: 'I have read this' }).click();
 		// Only the meeting is left
-		await expect(banner).toContainText('Nothing else is asked of you: pick a time slot below.');
+		await expect(banner).toContainText(
+			'Nothing else is asked of you: pick a time slot below, or send your proposal without one.'
+		);
 		// The calendar first (its month is the horizon's first): the date may be in the next one
 		await expect(page.getByRole('application', { name: 'Pick a date' })).toBeVisible();
 		const cell = page.locator(`[role="button"][data-value="${date}"]`);

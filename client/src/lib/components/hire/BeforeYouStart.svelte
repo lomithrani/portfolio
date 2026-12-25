@@ -4,12 +4,12 @@
 What each step asks (unless the journey is a single step, which the page's intro already says),
 about how long the steps take, what to have at hand (a Google account, the job description and its
 pay range...) and what happens once the step the journey leads to is done. Read from the entries
-of the step types (`effort`, and the `goal` of the step the journey leads to: components/hire/steps/)
-and from the journey as anyone signed out gets it, so the server renders it: a page without
+of the step types (`effort`, and the `goal` of the step the journey leads to: components/hire/steps/;
+what they say while nobody can book, `closed`, when the owner's calendar has no meeting type) and from the journey as anyone signed out gets it, so the server renders it: a page without
 JavaScript, and a recruiter before they sign in, read it all.
 -->
 <script lang="ts">
-	import { CalendarDays, ClipboardDocumentList, Clock } from 'svelte-heros-v2';
+	import { CalendarDays, ClipboardDocumentList, Clock, PaperAirplane } from 'svelte-heros-v2';
 	import { plural } from 'portfolio-common';
 	import { clientStep, stepNeedText } from '#components/hire/steps/index.ts';
 	import {
@@ -22,15 +22,23 @@ JavaScript, and a recruiter before they sign in, read it all.
 	import { m as workflowMessages } from '#services/workflow.messages.ts';
 	import { m } from './BeforeYouStart.messages.ts';
 
-	let { journey, ownerName }: { journey: Journey; ownerName: string } = $props();
+	let {
+		journey,
+		ownerName,
+		closed = false
+	}: { journey: Journey; ownerName: string; closed?: boolean } = $props();
 
 	const uid = $props.id();
 
-	let effort = $derived(journeyEffort(journey.steps.map((step) => clientStep(step.type)?.effort)));
+	let effort = $derived(
+		journeyEffort(journey.steps.map((step) => clientStep(step.type, closed)?.effort))
+	);
 	// Once the step the journey leads to is done; nothing for a journey that leads nowhere
 	let next = $derived.by(() => {
 		const goal = goalStepIndex(journey.steps);
-		return goal === -1 ? undefined : clientStep(journey.steps[goal].type)?.goal?.next(ownerName);
+		return goal === -1
+			? undefined
+			: clientStep(journey.steps[goal].type, closed)?.goal?.next(ownerName);
 	});
 </script>
 
@@ -43,14 +51,14 @@ JavaScript, and a recruiter before they sign in, read it all.
 	{#if !isBareJourney(journey)}
 		<ol class="space-y-3" aria-label={m.steps}>
 			{#each journey.steps as step, index (step.id)}
-				{@const entry = clientStep(step.type)}
+				{@const entry = clientStep(step.type, closed)}
 				<li class="flex items-start gap-3 text-sm">
 					<span
 						class="preset-tonal flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
 						aria-hidden="true">{index + 1}</span
 					>
 					<div class="min-w-0 space-y-0.5 break-words">
-						<p class="font-semibold">{stepName(step, entry?.title?.(step))}</p>
+						<p class="font-semibold">{stepName(step, entry?.title?.(step) ?? entry?.name)}</p>
 						<p class="text-surface-700-300">
 							{entry ? entry.effort.asks(step, ownerName) : workflowMessages.stepUnavailable}
 						</p>
@@ -89,7 +97,11 @@ JavaScript, and a recruiter before they sign in, read it all.
 		{#if next}
 			<div>
 				<dt class="flex items-center gap-2.5 font-semibold">
-					<CalendarDays size="18" class="shrink-0" aria-hidden="true" />
+					{#if closed}
+						<PaperAirplane size="18" class="shrink-0" aria-hidden="true" />
+					{:else}
+						<CalendarDays size="18" class="shrink-0" aria-hidden="true" />
+					{/if}
 					{m.next}
 				</dt>
 				<dd class="ps-7">{next}</dd>

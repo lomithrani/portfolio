@@ -58,6 +58,16 @@ export const m = defineMessages({
 			en: 'Your job descriptions and your meeting types.',
 			fr: "Vos offres d'emploi et vos types de rendez-vous."
 		},
+		/**
+		 * `months`: ROLE_PROPOSAL_LIMITS.retentionMonths. Backed by:
+		 * server/models/database/roleProposal.ts (what one keeps, its TTL index)
+		 */
+		proposals: {
+			en: (months: number) =>
+				`The proposals recruiters sent you from your page for recruiters, and those you sent: the sender's name and message, the job description and its score, for ${months} months at most.`,
+			fr: (months: number) =>
+				`Les propositions que des recruteurs vous ont envoyées depuis votre page recruteurs, et celles que vous avez envoyées : le nom et le message de leur auteur, l'offre d'emploi et sa note, pendant ${months} mois au maximum.`
+		},
 		terms: {
 			en: 'The terms you accepted: their version, the date and the wording of the age confirmation. No birth date.',
 			fr: "Les conditions que vous avez acceptées : leur version, la date et le texte de la confirmation d'âge. Aucune date de naissance."
@@ -75,9 +85,9 @@ export const m = defineMessages({
 		/** `hasPortfolio`: the account owns a portfolio, which goes too */
 		text: {
 			en: (hasPortfolio: boolean) =>
-				`Deletes your account and everything tied to it, at once: ${hasPortfolio ? 'your portfolio (its address becomes available to others), ' : ''}your hiring journey, job descriptions and meeting types. Google is asked to revoke its Calendar access. This cannot be undone.`,
+				`Deletes your account and everything tied to it, at once: ${hasPortfolio ? 'your portfolio (its address becomes available to others), ' : ''}your hiring journey, job descriptions and meeting types, and the proposals you received or sent. Google is asked to revoke its Calendar access. This cannot be undone.`,
 			fr: (hasPortfolio: boolean) =>
-				`Supprime immédiatement votre compte et tout ce qui y est lié : ${hasPortfolio ? "votre portfolio (son adresse redevient disponible pour d'autres), " : ''}votre parcours de recrutement, vos offres d'emploi et vos types de rendez-vous. Il est demandé à Google de révoquer son accès à Google Agenda. Cette action est irréversible.`
+				`Supprime immédiatement votre compte et tout ce qui y est lié : ${hasPortfolio ? "votre portfolio (son adresse redevient disponible pour d'autres), " : ''}votre parcours de recrutement, vos offres d'emploi, vos types de rendez-vous et les propositions que vous avez reçues ou envoyées. Il est demandé à Google de révoquer son accès à Google Agenda. Cette action est irréversible.`
 		}
 	}
 });

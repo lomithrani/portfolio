@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ArrowRight, Briefcase, ShieldCheck, Trash, UserCircle } from 'svelte-heros-v2';
+	import { ROLE_PROPOSAL_LIMITS } from 'portfolio-common';
 	import PageNotice from '#components/job-editor/PageNotice.svelte';
 	import DeleteAccountDialog from '#components/account/DeleteAccountDialog.svelte';
 	import TermsAcceptance from '#components/account/TermsAcceptance.svelte';
@@ -161,6 +162,7 @@
 					<li>{m.data.portfolio}</li>
 					<li>{m.data.skills}</li>
 					<li>{m.data.jobs}</li>
+					<li>{m.data.proposals(ROLE_PROPOSAL_LIMITS.retentionMonths)}</li>
 					<li>{m.data.terms}</li>
 				</ul>
 				<p class="text-sm text-surface-700-300">

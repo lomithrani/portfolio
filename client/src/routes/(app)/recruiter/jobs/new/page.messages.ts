@@ -18,12 +18,20 @@ export const m = defineMessages({
 		fr: (open: string) =>
 			`Décrivez le poste : dès que le statut de l'offre est « ${open} », vous pouvez la choisir sur la page recruteurs d'un candidat.`
 	},
-	/** Under the heading, when the form starts from a copy (`title`: the posting copied) */
+	/** The same, opened from a hiring journey: `journeyNote`, under it, says what comes next */
+	introJourney: {
+		en: 'Describe the job, then create it.',
+		fr: "Décrivez le poste, puis créez l'offre."
+	},
+	/**
+	 * Under the heading, when the form starts from a copy (`title`: the posting copied; `draft`: it
+	 * starts as a draft, not open as from a hiring journey)
+	 */
 	introDuplicate: {
-		en: (title: string) =>
-			`A copy of “${title}”, as a new draft: change what you need, then create it. The job description it copies stays as it is.`,
-		fr: (title: string) =>
-			`Une copie de « ${title} », en nouveau brouillon : modifiez ce qu'il faut, puis créez l'offre. L'offre d'emploi copiée reste telle qu'elle est.`
+		en: (title: string, draft: boolean) =>
+			`A copy of “${title}”${draft ? ', as a new draft' : ''}: change what you need, then create it. The job description it copies stays as it is.`,
+		fr: (title: string, draft: boolean) =>
+			`Une copie de « ${title} »${draft ? ', en nouveau brouillon' : ''} : modifiez ce qu'il faut, puis créez l'offre. L'offre d'emploi copiée reste telle qu'elle est.`
 	},
 	/**
 	 * Under the heading, when the posting a copy was started from was deleted since: the copy, kept
@@ -57,12 +65,14 @@ export const m = defineMessages({
 		fr: 'Retour au parcours de recrutement'
 	},
 	/**
-	 * Opened from a portfolio's hiring journey. `<portfolio>` shows the portfolio's name and `<status>`
-	 * the status "Open" as portfolio-common names it, in place of the words written here
+	 * Opened from a portfolio's hiring journey: the posting starts open (its status can be changed).
+	 * `<portfolio>` shows the portfolio's name and `<status>` the status "Open" as portfolio-common
+	 * names it, in place of the words written here. Backed by: `backToJourney` of +page.svelte and the
+	 * job step (`isPickable` of services/workflow.ts, server/services/workflowSteps/job.ts)
 	 */
 	journeyNote: {
-		en: 'Once it is created, you go back to the hiring journey of <portfolio>the portfolio</portfolio> to pick it. Set its status to <status>Open</status>: only an open job description can be picked.',
-		fr: "Une fois l'offre créée, vous revenez au parcours de recrutement de <portfolio>ce portfolio</portfolio> pour la choisir. Passez son statut à <status>Ouverte</status> : seule une offre d'emploi ouverte peut être choisie."
+		en: 'Once it is created, you go back to the hiring journey of <portfolio>the portfolio</portfolio> to share it. It can be shared while its status is <status>Open</status>.',
+		fr: "Une fois l'offre créée, vous revenez au parcours de recrutement de <portfolio>ce portfolio</portfolio> pour la partager. Elle peut l'être tant que son statut est <status>Ouverte</status>."
 	},
 	/** ?import=1 without an import kept in this browser */
 	importMissing: {

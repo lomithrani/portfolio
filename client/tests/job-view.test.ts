@@ -122,8 +122,8 @@ test('the owner reads the job the recruiter picked on their journey, on a page n
 	await expect(
 		page.getByText(
 			matchingOn
-				? "This page is private: only this job description's recruiter, the portfolio owners on whose hiring journey it was picked, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can open it."
-				: "This page is private: only this job description's recruiter and the portfolio owners on whose hiring journey it was picked can open it."
+				? "This page is private: only this job description's recruiter, the portfolio owners on whose hiring journey it was picked or who received it with a proposal, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can open it."
+				: "This page is private: only this job description's recruiter and the portfolio owners on whose hiring journey it was picked, or who received it with a proposal, can open it."
 		)
 	).toBeVisible();
 	await expect(page).toHaveTitle(`${TITLE} | Portfolio`);

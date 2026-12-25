@@ -1222,11 +1222,12 @@ describe('submitting a step (POST /workflow/domains/:domainName/steps/:stepId)',
     }
     expect(await WorkflowInstance.countDocuments({ owner: owner.id })).toBe(0);
 
-    // The meeting step is booked, not submitted
+    // A meeting is booked through the booking routes, never said to be: what is submitted on its
+    // step is a proposal (tests/roleProposals.test.ts)
     expect((await submit(owner.domain, 'note', { acknowledged: true }, visitor)).status).toBe(200);
     const meetingSubmitted = await submit(owner.domain, 'meeting', { bookedAt: new Date() }, visitor);
-    expect(meetingSubmitted.status).toBe(409);
-    expect(meetingSubmitted.text).toBe('Nothing can be submitted on this step');
+    expect(meetingSubmitted.status).toBe(422);
+    expect(meetingSubmitted.json()).toMatchObject({ property: 'input.name' });
     expect(statuses(await journeyOf(owner.domain, visitor))).toEqual(['note:succeeded', 'meeting:pending']);
   });
 

@@ -38,8 +38,9 @@
 
 	// A job description shared with the signed-in account (GET /opportunities/jobs/:id): the page
 	// the meeting invitation of a hiring journey links (the API's job step). Its readers are the
-	// portfolio owners on whose journey the recruiter picked it, who read the version the recruiter
-	// shared there (dated with when they shared it); with matching (Path 2), a candidate it is
+	// portfolio owners on whose journey the recruiter picked it, or who received it with a proposal
+	// (/opportunities/received links it), who read the version the recruiter shared there (dated
+	// with when they shared it); with matching (Path 2), a candidate it is
 	// proposed to, who reads their score of it and answers it there (FeedAnswer: Interested or
 	// Pass, undone within its minutes), and the candidate of a mutual interest on it, who reads the
 	// version they said yes to, where it stands, and can end it (SharedInterest); its recruiter,

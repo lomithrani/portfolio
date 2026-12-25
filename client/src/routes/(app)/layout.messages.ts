@@ -1,5 +1,6 @@
 // The header of the (app) pages: the recruiter space, the private page of a job description
-// shared with a candidate (/opportunities/:id) and the candidate's opportunities (/opportunities)
+// shared with a candidate (/opportunities/:id), the proposals recruiters sent a portfolio's owner
+// (/opportunities/received) and the candidate's opportunities (/opportunities)
 import { defineMessages } from 'portfolio-common';
 
 export const m = defineMessages({
@@ -20,6 +21,17 @@ export const m = defineMessages({
 	 */
 	opportunities: {
 		title: { en: 'Opportunities', fr: 'Opportunités' },
+		subtitle: {
+			en: 'A private page: only you see it',
+			fr: 'Une page privée : vous seul la voyez'
+		}
+	},
+	/**
+	 * What recruiters sent from the owner's page for recruiters without booking a time. Shorter than
+	 * the page's name everywhere else ("Proposals received"), which a phone's header cuts off
+	 */
+	proposals: {
+		title: { en: 'Proposals', fr: 'Propositions' },
 		subtitle: {
 			en: 'A private page: only you see it',
 			fr: 'Une page privée : vous seul la voyez'

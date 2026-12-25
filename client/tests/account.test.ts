@@ -73,6 +73,13 @@ test.describe('account page, signed in', () => {
 		await expect(page.locator('[data-terms-status="none"]')).toBeVisible();
 		await expect(page.getByRole('checkbox', { name: /at least 16 years old/ })).not.toBeChecked();
 		await expect(page.getByRole('link', { name: 'Privacy policy' }).first()).toBeVisible();
+		// What is kept of the proposals received and sent, and that they go with the account
+		await expect(
+			page.getByText(/^The proposals recruiters sent you .* for 12 months at most\.$/)
+		).toBeVisible();
+		await expect(page.locator('[data-danger-zone]')).toContainText(
+			'and the proposals you received or sent.'
+		);
 		await expect(page.locator('[data-danger-zone]')).toContainText('This cannot be undone.');
 	});
 
@@ -198,6 +205,9 @@ test.describe('deleting the account', () => {
 			`/${OWNER_DOMAIN}, its experiences and projects`
 		);
 		await expect(dialog.getByText('The address becomes available to others.')).toBeVisible();
+		await expect(dialog.locator('[data-deleted-items]')).toContainText(
+			'The proposals recruiters sent you from your page for recruiters, and those you sent.'
+		);
 		await expect(
 			dialog.getByText(
 				'If you connected Google Calendar, its tokens are deleted and Google is asked to revoke its access.'

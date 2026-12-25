@@ -14,7 +14,7 @@ import { localized, type Localized } from '../i18n';
 import { legalMessages } from './legal.messages';
 
 /** Version (date) of the Terms of use and Privacy policy in force; bump when either changes materially */
-export const LEGAL_VERSION = '2026-11-18';
+export const LEGAL_VERSION = '2026-12-25';
 
 /** Fixed age floor of the confirmation (GDPR art. 8 max threshold, above COPPA 13, French working age 16) */
 export const MINIMUM_AGE = 16;
@@ -42,7 +42,8 @@ export type ConsentInput = { termsVersion: string; ageConfirmed: true };
 
 /**
  * Where an acceptance was given: the landing page's sign-in, a claim form, the account page, or
- * the recruiter space (its sign-in, its creation, or accepting again from it)
+ * as a recruiter (the recruiter space's sign-in, its creation, accepting again from it, or before
+ * sending a proposal from a page for recruiters)
  */
 export const CONSENT_SOURCES = ['landing', 'claim', 'account', 'recruiter'] as const;
 export type ConsentSource = (typeof CONSENT_SOURCES)[number];

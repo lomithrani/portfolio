@@ -15,9 +15,10 @@ a hint: the claim decides). What is typed before signing in is kept through the 
 3. Add the résumé: the PDF import of the experiences page (`?import=1` opens it) when the API
    offers it, else the experiences page to add them by hand. Done once the portfolio has an
    experience.
-4. Set your terms: what they want in a job, the steps recruiters go through, the calendar they
-   book in, all set in the admin's "Get started" tab (/<domain>/admin?tab=start), and "Copy your
-   link". Once they are set, the card says the link is ready, with the same button.
+4. Set your terms: what they want in a job and the steps recruiters go through, set in the admin's
+   "Get started" tab (/<domain>/admin?tab=start), and "Copy your link". Once they are set, the card
+   says the link is ready, with the same button. The calendar recruiters can book a time in is there
+   too, optional: the link waits for it only once Google refused the access the owner had given.
 Where an owner stands in steps 3 and 4 is GET /me/readiness (services/candidateSetup.ts): the
 steps after the claim show a placeholder while it is read, and step 3 when it cannot be (a 401
 there never signs the landing page out).

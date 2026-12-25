@@ -285,10 +285,10 @@ test.describe('unknown paths', () => {
 	});
 });
 
-test('the hire page renders the booking view inside the hydrated portfolio layout', async ({
+test('the hire page renders its last step inside the hydrated portfolio layout', async ({
 	page
 }) => {
-	// The page lists the owner's bookable schedules once mounted
+	// The page asks for the owner's bookable schedules once mounted
 	const schedules = page.waitForResponse((response) =>
 		response.url().endsWith(`/appointments/domains/${DOMAIN}/schedules`)
 	);
@@ -298,8 +298,11 @@ test('the hire page renders the booking view inside the hydrated portfolio layou
 	expect(response?.status()).toBe(200);
 	expect((await schedules).status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1, name: /^Propose a role to / })).toBeVisible();
-	// The CI API has no Google Calendar (GOOGLE_CLIENT_SECRET unset): nothing is bookable
-	await expect(page.getByText('Online booking is not available right now.')).toBeVisible();
+	// No calendar connected: nothing is bookable, a proposal is sent instead
+	await expect(
+		page.getByText('Send your proposal: your name and a few words about the role.')
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 });
 
 test.describe('hire page calendar (appointment API stubbed in the browser)', () => {

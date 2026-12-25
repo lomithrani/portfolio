@@ -39,3 +39,4 @@ export {
   recruiterUndoRequest,
   matchesQuery
 } from "./matchRequest.models";
+export { roleProposalRemovalRequest, roleProposalsSeenRequest } from "./roleProposalRequest.models";

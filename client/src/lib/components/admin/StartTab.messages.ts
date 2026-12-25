@@ -18,8 +18,11 @@ export const m = defineMessages({
 	state: {
 		done: { en: 'done', fr: 'réglé' },
 		toDo: { en: 'to do', fr: 'à faire' },
+		optional: { en: 'optional', fr: 'facultatif' },
 		unavailable: { en: 'not available', fr: 'indisponible' }
 	},
+	/** The badge beside the title of what the link does not wait for: the calendar, discovery */
+	optional: { en: 'Optional', fr: 'Facultatif' },
 
 	resume: {
 		title: { en: 'Your experiences', fr: 'Vos expériences' },
@@ -94,41 +97,39 @@ export const m = defineMessages({
 		/** After `meetingAlone`, above the gate journey */
 		askFirst: { en: 'To ask for the job first:', fr: "Pour demander d'abord l'offre :" },
 		/**
-		 * The steps lead to a meeting, but the calendar item is not done: no slot can be booked yet
-		 * (said only on a site that takes Google Calendar connections)
+		 * The steps lead to a meeting, but the calendar is not open: no time can be booked, a proposal
+		 * can be sent (said only on a site that takes Google Calendar connections). Backed by:
+		 * server/services/workflowSteps/meeting.ts, server/services/roleProposals.ts
 		 */
 		calendarFirst: {
-			en: 'Recruiters can book once your calendar is open.',
-			fr: 'Les recruteurs pourront réserver une fois votre agenda ouvert.'
+			en: 'Until your calendar is open, recruiters send you their proposal without booking a time.',
+			fr: "Tant que votre agenda n'est pas ouvert, les recruteurs vous envoient leur proposition sans réserver de créneau."
 		},
-		/**
-		 * `calendarFirst`, for steps before the meeting: until the calendar is open, the page for
-		 * recruiters shows them read-only (routes/[domain]/hire/+page.svelte, `closed`)
-		 */
+		/** `calendarFirst`, for steps before the meeting: recruiters go through them all the same */
 		calendarFirstSteps: {
-			en: 'Recruiters can go through your steps and book once your calendar is open.',
-			fr: 'Les recruteurs pourront suivre vos étapes et réserver une fois votre agenda ouvert.'
+			en: 'Until your calendar is open, recruiters go through your steps, then send you their proposal without booking a time.',
+			fr: "Tant que votre agenda n'est pas ouvert, les recruteurs suivent vos étapes, puis vous envoient leur proposition sans réserver de créneau."
 		},
 		/**
 		 * A step before the meeting is not available anymore (a journey saved by an older version):
-		 * it can never be passed
+		 * it can never be passed, and a proposal is sent on the meeting step too
 		 */
 		blocked: {
-			en: 'A step of yours is not available anymore: recruiters cannot get past it, nor book a meeting. Remove it from your steps, or ask for the job first.',
-			fr: "L'une de vos étapes n'est plus disponible : les recruteurs ne peuvent pas la franchir, ni réserver de rendez-vous. Retirez-la de vos étapes, ou demandez d'abord l'offre."
+			en: 'A step of yours is not available anymore: recruiters cannot get past it, to book a meeting or to send you their proposal. Remove it from your steps, or ask for the job first.',
+			fr: "L'une de vos étapes n'est plus disponible : les recruteurs ne peuvent pas la franchir, ni pour réserver un rendez-vous, ni pour vous envoyer leur proposition. Retirez-la de vos étapes, ou demandez d'abord l'offre."
 		},
-		/** A journey was saved, but it leads to no meeting */
+		/** A journey was saved, but it leads to no meeting: the step a proposal is sent on too */
 		noMeeting: {
-			en: 'Your steps lead to no meeting: recruiters cannot book one. Ask for the job first, or add a meeting step.',
-			fr: "Vos étapes ne mènent à aucun rendez-vous : les recruteurs ne peuvent pas en réserver. Demandez d'abord l'offre, ou ajoutez une étape de rendez-vous."
+			en: 'Your steps lead to no meeting: recruiters can neither book one nor send you their proposal. Ask for the job first, or add a meeting step.',
+			fr: "Vos étapes ne mènent à aucun rendez-vous : les recruteurs ne peuvent ni en réserver, ni vous envoyer leur proposition. Demandez d'abord l'offre, ou ajoutez une étape de rendez-vous."
 		},
 		gate: {
 			title: { en: 'Ask for the job first', fr: "Demander d'abord l'offre" },
 			text: {
 				en: (minScore: number) =>
-					`Recruiters read your note, share one of their job descriptions, and see it scored against what you want, criterion by criterion. They book a meeting only once it scores at least ${minScore} out of 100.`,
+					`Recruiters read your note, share one of their job descriptions, and see it scored against what you want, criterion by criterion. They book a meeting, or send you their proposal, only once it scores at least ${minScore} out of 100.`,
 				fr: (minScore: number) =>
-					`Les recruteurs lisent votre note, présentent l'une de leurs offres d'emploi et voient son résultat au regard de ce que vous voulez, critère par critère. Ils ne peuvent réserver un rendez-vous que si l'offre obtient au moins ${minScore} sur 100.`
+					`Les recruteurs lisent votre note, présentent l'une de leurs offres d'emploi et voient son résultat au regard de ce que vous voulez, critère par critère. Ils ne peuvent réserver un rendez-vous, ou vous envoyer leur proposition, que si l'offre obtient au moins ${minScore} sur 100.`
 			},
 			/** Before the steps of the gate journey, for screen readers */
 			steps: { en: 'Its steps', fr: 'Ses étapes' },
@@ -184,6 +185,10 @@ export const m = defineMessages({
 		}
 	},
 
+	/**
+	 * Optional: the link does not wait for it. What it adds is a time booked, among those free in
+	 * the calendar (server/services/slotComputation.ts)
+	 */
 	calendar: {
 		title: { en: 'Your calendar', fr: 'Votre agenda' },
 		unavailable: {
@@ -195,8 +200,8 @@ export const m = defineMessages({
 			fr: "Google a refusé l'accès à votre agenda : connectez-le de nouveau, pour que les recruteurs puissent réserver."
 		},
 		connect: {
-			en: 'Connect Google Calendar, then create an appointment schedule in the Appointments tab (its length and your hours), so recruiters can book a slot.',
-			fr: "Connectez Google Agenda, puis créez un agenda de rendez-vous dans l'onglet Rendez-vous (sa durée et vos horaires), pour que les recruteurs puissent réserver un créneau."
+			en: 'It lets recruiters book a time that is free in your calendar, which avoids conflicts: connect Google Calendar, then create an appointment schedule in the Appointments tab (its length and your hours).',
+			fr: "Il permet aux recruteurs d'y réserver un créneau libre, ce qui évite les conflits : connectez Google Agenda, puis créez un agenda de rendez-vous dans l'onglet Rendez-vous (sa durée et vos horaires)."
 		},
 		schedule: {
 			en: 'Connected. In the Appointments tab, create an appointment schedule (its length and your hours), or turn one on and give it your hours, so recruiters can book a slot.',
@@ -215,6 +220,24 @@ export const m = defineMessages({
 			fr: (count: number) =>
 				`${count} ${plural(count, 'agenda de rendez-vous activé', 'agendas de rendez-vous activés')}, mais vos étapes ne mènent jamais les recruteurs à un rendez-vous : ils ne peuvent pas en réserver.`
 		},
+		/**
+		 * After what the item says, while the calendar is not open and the steps lead to the meeting:
+		 * what recruiters do meanwhile. The link opens "Proposals received", in the account menu too.
+		 * Backed by: server/services/roleProposals.ts (a proposal needs no calendar, and is kept for
+		 * the owner to read)
+		 */
+		without: {
+			en: 'Without an open calendar, recruiters go through your steps and send you their proposal, which you read on your page <proposals>Proposals received</proposals>.',
+			fr: 'Sans agenda ouvert, les recruteurs suivent vos étapes et vous envoient leur proposition, que vous lisez sur votre page <proposals>Propositions reçues</proposals>.'
+		},
+		/**
+		 * While matching is available. Backed by: portfolio-common's discoveryRequirements (a calendar
+		 * connected and a meeting type recruiters can book)
+		 */
+		needed: {
+			en: 'Needed to be found by recruiters.',
+			fr: 'Nécessaire pour être visible des recruteurs.'
+		},
 		open: { en: 'Open my calendar settings', fr: "Ouvrir mes réglages d'agenda" }
 	},
 
@@ -231,12 +254,11 @@ export const m = defineMessages({
 
 	/**
 	 * Being proposed to recruiters (Path 2), shown only while matching is available (GET /discovery
-	 * answered): optional, never counted in the checklist the link needs. Its settings are in the
+	 * answered): `optional`, never counted in the checklist the link needs. Its settings are in the
 	 * Perfect job tab (#discovery)
 	 */
 	discovery: {
 		title: { en: 'Be found by recruiters', fr: 'Être visible des recruteurs' },
-		optional: { en: 'Optional', fr: 'Facultatif' },
 		/**
 		 * Backed by: server/services/matchFeeds.ts (the anonymous card proposed for the open jobs that
 		 * meet the candidate's criteria), server/services/matches.ts (the portfolio revealed once both
