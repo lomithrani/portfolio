@@ -37,11 +37,18 @@ export const m = defineMessages({
 	// --- Dates ---
 	loadingDates: { en: 'Loading available dates...', fr: 'Chargement des dates disponibles…' },
 	noDate: {
-		en: (days: number) =>
-			`No date is open for booking in the next ${days} days. Please check back later, or reach out directly.`,
+		en: (days: number) => `No date is open for booking in the next ${days} days. Check back later.`,
 		fr: (days: number) =>
-			`Aucune date n'est ouverte à la réservation dans les ${days} prochains jours. Revenez plus tard, ou prenez contact directement.`
+			`Aucune date n'est ouverte à la réservation dans les ${days} prochains jours. Revenez plus tard.`
 	},
+	/** The same while the step also takes a proposal (none was sent yet): `sendInstead` is under it */
+	noDateSend: {
+		en: (days: number) =>
+			`No date is open for booking in the next ${days} days. Send your proposal without a time, or check back later.`,
+		fr: (days: number) =>
+			`Aucune date n'est ouverte à la réservation dans les ${days} prochains jours. Envoyez votre proposition sans créneau, ou revenez plus tard.`
+	},
+	sendInstead: { en: 'Send my proposal without a time', fr: 'Envoyer ma proposition sans créneau' },
 	pickDate: { en: 'Pick a date', fr: 'Choisissez une date' },
 	greyedOut: {
 		en: 'Greyed-out dates have no free slot.',

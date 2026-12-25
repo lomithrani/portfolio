@@ -4,8 +4,8 @@ import { stepManifest, stepManifests, withLocale } from 'portfolio-common';
 
 // The page for recruiters as the server serves it (what a page without JavaScript and a link
 // preview get), from the data its load returns (+page.server.ts, tested in hirePageLoad.test.ts):
-// here with a meeting type to book, which the e2e API cannot have (it connects no Google
-// Calendar, so its pages for recruiters are always closed). Nothing is asked of the API: the
+// with a meeting type to book, which the e2e API cannot have (it connects no Google Calendar), and
+// with none (`bookable` false). Nothing is asked of the API: the
 // browser's loads run on mount, which a server render never reaches.
 
 vi.mock('#services', () => ({ portfolioTextApi: {} }));
@@ -125,25 +125,38 @@ describe('the page for recruiters, served with a meeting type to book', () => {
 		expect(page).toContain('8 minutes environ');
 	});
 
-	it('promises nothing when nobody can book, and says the steps wait', () => {
+	it('goes through the steps when nobody can book, and leads to a proposal, never a meeting', () => {
 		const { head, body } = served(false);
 		const page = text(body);
 		expect(page).toContain(
-			'Jane Doe does not take meeting requests online right now: the steps open once they do.'
+			'Jane Doe asks recruiters to complete 3 steps first. Then send your proposal.'
 		);
-		expect(page).not.toContain('Before you start');
-		expect(page).not.toMatch(/About \d+ minutes|calendar invitation/);
+		expect(page).toContain('Before you start');
+		expect(page).toContain('About 8 minutes');
+		expect(page).toContain('Step 4: Send your proposal (locked)');
 		expect(meta(head, 'og:description')).toBe(
-			"Jane Doe's page for recruiters. They do not take meeting requests online right now."
+			"On Jane Doe's page for recruiters: read a note, select or create a job, get the job scored, then send your proposal, in about 8 minutes."
 		);
-		// Read-only: no step unfolds, nor offers to open
-		expect(page).toContain('Step 1: Before we talk');
-		expect(page).not.toContain('Remote only.');
-		expect(body).not.toMatch(/<button[^>]*>\s*Open\b/);
+		expect(page).not.toMatch(/Book a meeting|time slot|calendar|not available/);
+		// The first step is unfolded, as on any page
+		expect(page).toContain('Remote only.');
+	});
+
+	it('offers both ways on the meeting alone, and the proposal alone when nobody can book', () => {
+		const alone = { steps: [step('meeting')] };
+		const open = text(served(true, 'en', alone).body);
+		expect(open).toContain('Pick a time slot that suits you, or send your proposal without one.');
+		expect(open).toContain('Book a time');
+		expect(open).toContain('Send my proposal without a time');
+		const closed = served(false, 'en', alone);
+		expect(text(closed.body)).toContain('Send your proposal: your name and a few words');
+		expect(text(closed.body)).not.toMatch(/Book|calendar|time slot|not available/);
+		expect(meta(closed.head, 'og:description')).toBe(
+			"On Jane Doe's page for recruiters: send your proposal, in about 2 minutes."
+		);
 	});
 
 	it('unfolds every step type that can come first, its loading states without words', () => {
-		// The e2e API cannot serve these unfolded: its pages for recruiters are always closed
 		const firsts = stepManifests()
 			.filter((manifest) => manifest.kind === 'requirement' && !manifest.needs?.length)
 			.map((manifest) => manifest.type);
@@ -168,6 +181,7 @@ describe('the page for recruiters, served with a meeting type to book', () => {
 			}),
 			served(true, 'en', { steps: [step('job'), step('meeting')] }),
 			served(null, 'en', { steps: [step('meeting')] }),
+			served(false, 'en', { steps: [step('meeting')] }),
 			served(null, 'en', null as never)
 		];
 		const placeholder = /<[^>]*\bclass="[^"]*\b(?:placeholder|animate-pulse)\b[^"]*"[^>]*>/;

@@ -275,26 +275,34 @@ processing terms; for Cloudflare, that the account is covered by its customer da
 addendum). When the Terms of use or the Privacy policy change materially, bump `LEGAL_VERSION` in
 `common/models/legal.ts`: accounts are asked to accept the new version, and a claim needs it, as
 does the recruiter space: opening one, and every recruiter route, which answers 422 on `consent`
-until the recruiter accepts the new version (the recruiter pages then show the terms to accept).
+until the recruiter accepts the new version (the recruiter pages then show the terms to accept), and
+sending a proposal from a page for recruiters. A job already picked on such a page holds again only
+once its recruiter has accepted.
 Recruiter spaces opened before recruiters accepted the terms (before the `recruiter` consent source)
 are asked the same way. Reseed the e2e database after a bump (`bun run --cwd server seed:e2e`
 records the version in force for the e2e recruiter), locally and in the cloud environment.
 
-**Tell the accounts before a bump reaches production.** Both documents promise it (`#changes` of
-the Terms and of the Privacy policy: "tell you on the site or by email before the change
-applies"), and nothing on the site does it: the checkbox only shows once the release is deployed,
-and from then on every recruiter route answers 422 on `consent` until the new version is accepted.
-So, before deploying a release that bumps `LEGAL_VERSION` to production, email every account a
-short notice, in English and French: what changes, when it applies, that they will be asked to
-accept the new version (recruiters before they use their space again), and that they can delete
-their account instead. The notice of `2026-11-18` also tells recruiters what the Terms now ask of
-them (`#recruiters`): once a job description is opened, its pay and conditions can no longer be
-changed (a new version of them is a new job description: Duplicate), and the top of its pay range
-is at most 1.5 times its bottom. Read the addresses at that moment from production's database, for example
-`mongosh "$MONGO_URL" --quiet --eval 'db.users.find({}, { email: 1, _id: 0 }).forEach((u) => print(u.email))'`,
-send the notice with the addresses in Bcc, and keep no copy of the list. List this step in the
-release pull request's deployment notes. If no notice can be sent before the deploy, change
-`#changes` first (both documents, both languages) so it no longer promises one.
+**Tell the accounts before a bump reaches production.** Both documents promise it (`#changes` of the
+Terms and of the Privacy policy: "tell you on the site or by email before the change applies"), and
+nothing on the site does it: the checkbox only shows once the release is deployed, and from then on
+every recruiter route answers 422 on `consent` until the new version is accepted. So, before
+deploying a release that bumps `LEGAL_VERSION` to production, email every account a short notice, in
+English and French: what changes, when it applies, that they will be asked to accept the new version
+(recruiters before they use their space again), and that they can delete their account instead. The
+notice of `2026-12-25` says that recruiters can now send a **proposal** from a page for recruiters
+without booking a time: the site stores the name and message they type, with the job description
+sent and its score, for 12 months at most (`#data-journey` and `#retention` of the privacy policy),
+and shows them to the owner of that page with the email address of the sender's account; that owners
+may use them only to answer and to organise the hiring that follows, and that no answer is
+guaranteed (`#meetings` of the Terms); and, to portfolio owners, that their page takes proposals
+from the deploy, whether or not their calendar is open, that they read them, and remove them, under
+**Proposals received** in the account menu, and that no email tells them (see [Proposals sent
+without a booking](#proposals-sent-without-a-booking-one-off)). Read the addresses at that moment
+from production's database, for example `mongosh "$MONGO_URL" --quiet --eval 'db.users.find({}, {
+email: 1, _id: 0 }).forEach((u) => print(u.email))'`, send the notice with the addresses in Bcc, and
+keep no copy of the list. List this step in the release pull request's deployment notes. If no
+notice can be sent before the deploy, change `#changes` first (both documents, both languages) so it
+no longer promises one.
 
 **Cloudflare.** The privacy policy names Cloudflare, Inc. as the content delivery network and
 proxy in front of the **web pages only** (`#recipients`, `#data-technical`, `#transfers` and its
@@ -408,7 +416,8 @@ the owner a minute after the booking (4 weeks before a meeting further away), wh
 every case. The API exchanges the authorization
 code with the OAuth client's secret, so the feature is **off until `GOOGLE_CLIENT_SECRET` is set**:
 the API boots without it, the tab says Google Calendar is not configured, and `/hire` offers no
-slots.
+slots. The calendar is optional: without slots, `/hire` keeps its steps open and its last one is
+"Send your proposal" (see [Proposal protection](#proposal-protection)).
 
 To enable it on Railway (services `portfolio api` and `portfolio api develop`):
 
@@ -443,7 +452,7 @@ of a grant, so reconnecting needs the old grant gone), `googleCalendar.revokedAt
 the request gets a 409 `Google Calendar access was revoked or has expired. Reconnect Google
 Calendar`, logged at `warn` without a stack, next to one `Google refused the stored Google Calendar
 grant: connection cleared` line with the reason. The Appointments tab then shows **Disconnected**
-and **Reconnect Google Calendar**, and `/hire` says online booking is not available until the owner
+and **Reconnect Google Calendar**, and `/hire` takes proposals only, no booking, until the owner
 reconnects. A wrong `GOOGLE_CLIENT_SECRET` (`invalid_client`) is not taken for a refused grant:
 reconnecting would not fix it, so it stays a 500 logged at `error`, and the tokens are kept.
 
@@ -486,6 +495,30 @@ the web pages only, not the API, so the default holds: see [Legal pages](#legal-
 list header such as `X-Forwarded-For`, the API takes the last entry, the one the closest proxy appended. Only name a
 header that proxy overwrites: anything else, a client can set to any value. An invalid header
 name stops the deployment with `CLIENT_IP_HEADER must be an HTTP header name`.
+
+### Proposal protection
+
+A recruiter can finish a page for recruiters without booking: they send the owner a proposal (the
+submit of the `meeting` step, `server/services/workflowSteps/meeting.ts`), kept in MongoDB
+(collection `roleproposals`, `server/models/database/roleProposal.ts`) and read by the owner at
+`/opportunities/received`. Nothing is emailed, so it cannot be used to send mail to anyone.
+Therefore:
+
+- **Only signed-in accounts** that accepted the terms in force send one, after the steps the owner
+  put before it, and the owner is shown the address of that account, which Google verified: it cannot
+  be typed.
+- **One per owner, recruiter and job** (unique index): sent again, it replaces the one before, and
+  a newer version of the job shared on the journey takes the place of the one it kept.
+  **20 a UTC day per account**, whoever they go to (`ROLE_PROPOSAL_LIMITS.perDay` of
+  `common/models/roleProposal.ts`; a `ratelimitcounters` entry `role-proposal:<hash>`; `429` with
+  `Retry-After` beyond). A name has 200 characters at most, a message 2,000.
+- **Deleted** by the owner, with either account, and by a TTL index on `expiresAt`, 12 months after
+  it was last sent (`retentionMonths`, which the privacy policy reads from the same constant).
+- **Never logged**: neither the name, the message, nor the address.
+
+There is no way to block a sender: for a reported abuse, remove the proposals of the account
+(`db.roleproposals.deleteMany({ visitor: ObjectId("<account id>") })`) or close the account, as the
+Terms describe (`#moderation`).
 
 ## Résumé import
 
@@ -1417,18 +1450,88 @@ candidate's page for recruiters where they had picked it, and that the meeting s
 they do. Once production counts 0, a later release removes the fallback for those picks
 (`legacyPick` of the job step, read by `server/services/jobAccess.ts`).
 
-A rule of job descriptions made tighter in a later release (a new required field, a shorter
-length, a narrower range) sends the versions kept that break it back to pending in the same way
+A rule of job descriptions made tighter in a later release (a new required field, a shorter length,
+a narrower range) sends the versions kept that break it back to pending in the same way
 (`storedJobSnapshot` of `server/services/jobPostings.ts` checks every version kept with today's
 rules): count them before deploying it with a query of the same shape, its `cond` testing the rule
 on `$$this.v.data.posting`, and tell their recruiters likewise. Matching keeps versions too, read
-back the same way: count the mutual interests going on whose version breaks the rule (in
-`matches`, `{ matchedAt: { $exists: true }, endedAt: { $exists: false } }` and the rule tested on
+back the same way: count the mutual interests going on whose version breaks the rule (in `matches`,
+`{ matchedAt: { $exists: true }, endedAt: { $exists: false } }` and the rule tested on
 `snapshot.posting`: from the deploy they lead nowhere, their recruiter shares a job on the
 candidate's page as anyone does, and the candidate reads them without the job) and the jobs in
 matching that break it (in `jobpostings`, `{ 'matching.enabledAt': { $exists: true } }` and the
 rule: proposed to nobody from the deploy, until their recruiter duplicates them with what the rule
-asks), and write those counts in the release's pull request too.
+asks), and write those counts in the release's pull request too. So do the proposals recruiters sent
+without booking (in `roleproposals`, `{ posting: { $exists: true } }` and the rule tested on
+`posting`): from the deploy their owner still reads the name, the message and the job's title, but
+can no longer open the job description, until its recruiter shares and sends a new one.
+
+### Proposals sent without a booking (one-off)
+
+From the release that brings them, the last step of every page for recruiters can also be done by
+sending the owner a proposal (see [Proposal protection](#proposal-protection)), and a calendar that
+offers no time no longer closes the page. Nothing is migrated: the `roleproposals` collection and its
+indexes are created when the API starts, a meeting booked before still counts, and a job shared on a
+journey before the release is not sent to its owner until its recruiter sends it.
+
+1. **Tell the accounts** first: the release bumps `LEGAL_VERSION` (`2026-12-25`), so see "Tell the
+   accounts before a bump reaches production" under [Legal pages](#legal-pages).
+2. **Portfolios whose calendar offers nothing start taking proposals on the deploy**, with nothing
+   to turn on: their page said that no meeting request was taken online. Count them before deploying
+   each stage (counts only), and tell their owners in the notice:
+
+   ```bash
+   mongosh "<MONGO_URL of the stage>" --quiet --eval '
+     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+     const connected = db.users.distinct("_id", { "googleCalendar.refreshToken": { $exists: true } });
+     const bookable = db.appointmentschedules.distinct("user", {
+       user: { $in: connected },
+       enabled: true,
+       $or: [
+         { "availability.0": { $exists: true } },
+         { dateOverrides: { $elemMatch: { available: true, date: { $gte: yesterday }, "windows.0": { $exists: true } } } }
+       ]
+     });
+     printjson({
+       portfolios: db.domains.countDocuments(),
+       withoutBooking: db.domains.countDocuments({ admin: { $nin: bookable } })
+     })'
+   ```
+
+3. **Deploy the API before the web.** The new page sends the proposal to the `meeting` step, which an
+   older API refuses (409 `Nothing can be submitted on this step`), and offers it as the only way
+   through where the calendar is closed. Both services deploy from the same push: hold the web
+   service's deploy until the API's is **Active**, or redeploy the web last. "Proposals received"
+   shows nothing while `GET /proposals/unseen` answers 404. **Then deploy the web at once**, at a quiet
+   hour: between the two, nobody can accept the terms. The page before the release sends the former
+   version, which the new API refuses (422 on `consent.termsVersion`, "reload the page", which brings
+   the same page back), so no account is created from the landing page, no portfolio claimed, and the
+   recruiter space and the job step of every journey ask for terms that cannot be accepted. Once both
+   are **Active**, sign in as an account that has not accepted the new version and accept it on
+   `/account`.
+4. **Check the indexes** once the API runs, the one on `expiresAt` with `expireAfterSeconds: 0` above
+   all, since the 12 months the privacy policy states rest on it:
+
+   ```bash
+   mongosh "<MONGO_URL of the stage>" --quiet --eval '
+     printjson(db.roleproposals.getIndexes().map(({ key, unique, expireAfterSeconds }) => ({ key, unique, expireAfterSeconds })))'
+   ```
+
+   Expected: `{ owner, visitor, job }` unique, `{ owner, sentAt }`, `{ visitor }`, `{ job }` and
+   `{ expiresAt }`, next to `_id`.
+5. **After a rollback**, the API before the release neither shows the proposals nor deletes them with
+   an account or a job description. Once the release is back, remove what those deletions left:
+
+   ```bash
+   mongosh "<MONGO_URL of the stage>" --quiet --eval '
+     const users = db.users.distinct("_id");
+     const jobs = db.jobpostings.distinct("_id");
+     printjson(db.roleproposals.deleteMany({ $or: [{ owner: { $nin: users } }, { visitor: { $nin: users } }] }));
+     printjson(db.roleproposals.updateMany(
+       { job: { $nin: [null, ...jobs] } },
+       { $unset: { posting: "", version: "", sharedAt: "", score: "" } }
+     ))'
+   ```
 
 ### Reserved portfolio names
 
@@ -1515,6 +1618,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/jobs               
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://example.com/jobs/65e2e00000000000000000aa   # 308 .../opportunities/65e2e00000000000000000aa
 headers https://example.com/opportunities/65e2e00000000000000000aa | grep -i '^x-robots-tag'   # x-robots-tag: noindex, nofollow, noarchive
 headers https://example.com/opportunities | grep -i '^x-robots-tag'             # the same (the inbox of matching)
+headers https://example.com/opportunities/received | grep -i '^x-robots-tag'    # the same (the proposals received)
 headers https://example.com/recruiter/reviews | grep -i '^x-robots-tag'         # the same (the reviewers' page)
 headers https://example.com/recruiter/jobs/65e2e00000000000000000aa/candidates | grep -i '^x-robots-tag'   # the same
 curl -s -o /dev/null -w '%{http_code}\n' https://api.example.com/jobs           # 404
@@ -1529,8 +1633,8 @@ curl -sL -A "$LINKEDIN" 'https://example.com/louis.gentil?lang=fr' \
 curl -s -A "$LINKEDIN" https://example.com/louis.gentil/experiences \
   | grep -o '<meta property="og:[^>]*>\|<meta name="twitter:[^>]*>'             # og:title (the portfolio's title), og:description (its tagline), og:image .../og-portfolio.png, og:url, og:locale en_GB, twitter:card, twitter:image:alt
 curl -s -A "$LINKEDIN" 'https://example.com/louis.gentil/hire?lang=fr' \
-  | grep -o '<meta property="og:[^>]*>'                                          # og:title « Proposer un poste à … », og:description « Sur la page recruteurs de … : réserver un rendez-vous, en 2 minutes environ » (the journey's steps; « La page recruteurs de …. … ne prend pas de demandes de rendez-vous en ligne pour le moment » while the calendar offers no meeting type with hours), og:image .../og-hire-fr.png, og:url ...?lang=fr, og:locale fr_FR
-curl -s https://example.com/louis.gentil/hire | grep -o 'Before you start\|About [0-9]* minutes\|does not take meeting requests online'   # the page rendered on the server, from the journey: "Before you start" where a meeting can be booked, else that none is taken online
+  | grep -o '<meta property="og:[^>]*>'                                          # og:title « Proposer un poste à … », og:description « Sur la page recruteurs de … : réserver un rendez-vous, en 2 minutes environ » (the journey's steps; the last one is « envoyer votre proposition » while the calendar offers no meeting type with hours), og:image .../og-hire-fr.png, og:url ...?lang=fr, og:locale fr_FR
+curl -s https://example.com/louis.gentil/hire | grep -o 'Before you start\|About [0-9]* minutes\|Send your proposal' | sort -u   # the page rendered on the server, from the journey: "Before you start" and its minutes, whether or not a meeting can be booked, and "Send your proposal" where none can
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' -A "$LINKEDIN" \
   https://example.com/og-hire-fr.png                                             # 200 image/png
 ```
@@ -1603,6 +1707,7 @@ that search engines are asked not to list a portfolio, never that it cannot be f
    curl -s -o /dev/null -D - https://api.example.com/health | grep -i '^x-robots-tag'                 # the same
    curl -s -o /dev/null -w '%{http_code}\n' https://example.com/jobs   # 410: the job board is gone
    curl -s -o /dev/null -w '%{http_code}\n' 'https://api.example.com/skills/search?q=type'   # 401: the skill search is for signed-in accounts
+   curl -s -o /dev/null -w '%{http_code}\n' https://api.example.com/proposals/unseen   # 401: the proposals received are for signed-in accounts (404: an API without them)
    curl -s https://example.com/legal | grep -c 'cdn-cgi\|__cf_email__'   # 0: the proxy changed nothing
    ```
 

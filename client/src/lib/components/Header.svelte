@@ -2,6 +2,7 @@
 	import { isLogged, isSessionValid, watchSessionExpiry } from '#services/authentication.ts';
 	import { authenticationStore, sessionCheckedStore } from '#services/stores/index.ts';
 	import { resetNotifications, startNotifications } from '#services/notifications.ts';
+	import { resetProposals, startProposals } from '#services/proposals.ts';
 	import Login, { SIGN_IN_ID } from '#components/Login.svelte';
 	import AccountMenu, { ACCOUNT_MENU_TRIGGER_ID } from '#components/AccountMenu.svelte';
 	import SpaceChooser from '#components/SpaceChooser.svelte';
@@ -77,6 +78,17 @@
 			return;
 		}
 		return startNotifications(userId);
+	});
+
+	// The proposals recruiters sent a portfolio's owner that they have not seen (the account menu's
+	// other badge), the same way; apart from matching's, which may be off
+	let ownerId = $derived(user?.domain ? user._id : undefined);
+	$effect(() => {
+		if (!ownerId) {
+			resetProposals();
+			return;
+		}
+		return startProposals(ownerId);
 	});
 
 	/** Back to the account menu; once the session ended, to the sign-in that replaced it */

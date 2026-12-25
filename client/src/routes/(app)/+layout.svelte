@@ -23,13 +23,15 @@
 
 	// Pages that belong to no portfolio: the recruiter space (/recruiter), the private page of a job
 	// description shared with a candidate (/opportunities/:id, the link of a meeting invitation),
-	// and the candidate's opportunities (/opportunities: matching's jobs proposed to them and their
-	// mutual interests). Same header and toasts as a portfolio, without its rail: the account menu
+	// the proposals recruiters sent a portfolio's owner without booking a time
+	// (/opportunities/received), and the candidate's opportunities (/opportunities: matching's jobs
+	// proposed to them and their mutual interests). Same header and toasts as a portfolio, without its rail: the account menu
 	// leads from one space to the other, the header's logo to the landing page, and the language
 	// and light/dark switches close the page, next to the legal links.
 	let { children }: { children: Snippet } = $props();
 
-	// The inbox is named only while matching answers (GET /me/notifications): before, and while it
+	// The proposals received are named whatever matching says: nothing of theirs depends on it. The
+	// inbox is named only while matching answers (GET /me/notifications): before, and while it
 	// is off (the page then says only that it is not available), the site's name alone. The
 	// reviewers' page of matching (/recruiter/reviews) has the site's name alone too, whoever reads
 	// it: the page says what it is only to a reviewer, and is no space of theirs
@@ -40,9 +42,11 @@
 				: { title: SITE_NAME, subtitle: undefined }
 			: page.route.id === '/(app)/recruiter/reviews'
 				? { title: SITE_NAME, subtitle: undefined }
-				: isCurrentSection(page.url.pathname, '/opportunities')
-					? m.opportunity
-					: m.recruiter
+				: page.route.id === '/(app)/opportunities/received'
+					? m.proposals
+					: isCurrentSection(page.url.pathname, '/opportunities')
+						? m.opportunity
+						: m.recruiter
 	);
 
 	$effect(() => {

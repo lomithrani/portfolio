@@ -235,7 +235,8 @@ describe('startingJobForms', () => {
 			draftBasis: draftBasis(blank),
 			pending: { skills: '', languages: '', benefits: '' },
 			capped: false,
-			droppedTerms: []
+			droppedTerms: [],
+			statusChosen: false
 		});
 	});
 
@@ -382,6 +383,81 @@ describe('startingJobForms', () => {
 		const start = startingJobForms({}, () => undefined);
 		start.form.skills.push('Go');
 		expect(start.baseline.skills).toEqual([]);
+	});
+});
+
+describe('startingJobForms of a job written from a candidate’s page (it starts open)', () => {
+	const status = 'open' as const;
+	const start = (
+		from: Parameters<typeof startingJobForms>[0],
+		draft?: ReturnType<typeof loadJobDraft>
+	) => startingJobForms(from, () => draft);
+
+	it('starts open whatever it starts from, and an untouched form is no change', () => {
+		const imported = { title: 'Designer', status: 'draft' as const };
+		const duplicate = { _id: 'j1', title: 'Closed job', status: 'closed' as const };
+		for (const from of [{}, { imported }, { duplicate }]) {
+			const open = start({ ...from, status });
+			expect(open.form.status).toBe('open');
+			expect(jobFormSignature(open.form)).toBe(jobFormSignature(open.baseline));
+			expect([open.restored, open.statusChosen]).toEqual([false, false]);
+			// Without a journey, a draft, everything else the same
+			const draft = start(from);
+			expect(draft.form).toEqual({ ...open.form, status: 'draft' });
+			expect(draft.basis).toBe(open.basis);
+		}
+	});
+
+	it('never changes the status of a posting being edited', () => {
+		const job = { title: 'Backend engineer', status: 'on_hold' as const };
+		expect(start({ job, status }).form.status).toBe('on_hold');
+	});
+
+	it('opens a draft carried from the dashboard whose status nobody chose, and the reverse', () => {
+		// Kept before this was stored, or with what the editor stores now
+		for (const chosen of [{}, { statusChosen: false }]) {
+			const carried = start({ status }, { form: filledForm(), ...chosen });
+			expect(carried).toMatchObject({ restored: true, statusChosen: false });
+			expect(carried.form).toEqual(filledForm({ status: 'open' }));
+		}
+		const back = start({}, { form: filledForm({ status: 'open' }), statusChosen: false });
+		expect([back.restored, back.form.status]).toEqual([true, 'draft']);
+		// Nothing but a status nobody chose: nothing to restore
+		expect(start({ status }, { form: emptyJobForm(), statusChosen: false }).restored).toBe(false);
+	});
+
+	it('keeps the status the recruiter chose', () => {
+		const draft = start({ status }, { form: filledForm(), statusChosen: true });
+		expect([draft.form.status, draft.statusChosen]).toEqual(['draft', true]);
+		const open = start({}, { form: filledForm({ status: 'open' }), statusChosen: true });
+		expect([open.form.status, open.statusChosen]).toEqual(['open', true]);
+		// Kept before this was stored: another status than a draft was chosen
+		const older = start({ status }, { form: filledForm({ status: 'on_hold' }) });
+		expect([older.form.status, older.statusChosen]).toEqual(['on_hold', true]);
+	});
+
+	it('restores the changes made to an import, wherever it is opened from', () => {
+		const imported = { title: 'Designer', status: 'draft' as const };
+		const dashboard = start({ imported });
+		const edited = {
+			form: { ...dashboard.form, title: 'Senior designer' },
+			basis: dashboard.draftBasis,
+			statusChosen: false
+		};
+		const fromJourney = start({ imported, status }, edited);
+		expect(fromJourney).toMatchObject({ restored: true, stale: false });
+		expect(fromJourney.form).toMatchObject({ title: 'Senior designer', status: 'open' });
+		const again = { ...edited, form: fromJourney.form, basis: fromJourney.draftBasis };
+		expect(start({ imported }, again).form).toEqual(edited.form);
+	});
+
+	it('stores whether the status was chosen, and reads back only a yes or a no', () => {
+		const storage = new MemoryStorage();
+		const key = jobDraftStorageKey('u1');
+		saveJobDraft(key, { form: filledForm(), statusChosen: true }, storage);
+		expect(loadJobDraft(key, storage)).toMatchObject({ statusChosen: true });
+		storage.setItem(key, JSON.stringify({ form: filledForm(), statusChosen: 'yes' }));
+		expect(loadJobDraft(key, storage)).not.toHaveProperty('statusChosen');
 	});
 });
 

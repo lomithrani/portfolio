@@ -4,11 +4,11 @@ Above the steps of the Hire page, for the recruiter of a mutual interest (the jo
 the owner and they are both interested in one of their jobs, matching): the job they met over (as
 the owner said yes to it, a link to its page in their recruiter space), since when, whether the job
 description was edited since (the owner keeps the version they said yes to), whether this page holds
-that job now (its job step succeeded: no other job meanwhile), or the invitation names it (a journey
-without one), what is left before the meeting (mutualInterestNext: what brings back a job the step
-does not hold now, the notes still to confirm, or nothing but the meeting, never one nobody can
-book), what happens once it is booked (the goal's `next`, as "Before you start" says it), and "End
-it" (asked first, saying that a meeting booked stays booked; a refusal for the terms in force asks for
+that job now (its job step succeeded: no other job meanwhile), or the invitation or the proposal names
+it (a journey without one), what is left before the meeting (mutualInterestNext: what brings back a job
+the step does not hold now, the notes still to confirm, or nothing but the meeting, or the proposal
+alone while nobody can book), what happens once it is done (the goal's `next`, as "Before you start"
+says it), and "End it" (asked first, saying that a meeting booked, or a proposal sent, stays; a refusal for the terms in force asks for
 them here: the page then reads the journey again, where the job step is to do as for anyone). Shown,
 the mutual interest is marked seen (the account menu's mark: one request each time it shows, whatever
 the counts the header read). Headed "You're both interested", never a bare "match" (decision 11), and
@@ -27,6 +27,7 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 	import {
 		goalStepIndex,
 		jobLine,
+		meetingProgress,
 		mutualInterestJob,
 		mutualInterestNext,
 		type Journey,
@@ -44,7 +45,7 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 		match,
 		journey,
 		ownerName,
-		booking,
+		closed = false,
 		onEnded,
 		onSignedOut,
 		onTermsAccepted
@@ -52,8 +53,8 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 		match: JourneyMatch;
 		journey: Journey;
 		ownerName: string;
-		/** The journey leads to a meeting the visitor can book now (not one nobody can book) */
-		booking: boolean;
+		/** Nobody can book a meeting with the owner now: only a proposal can be sent */
+		closed?: boolean;
 		/** Ended here, or gone meanwhile: the page reads the journey again */
 		onEnded: () => void;
 		/** The session ended */
@@ -70,27 +71,33 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 	);
 	let line = $derived(jobLine(match.job));
 	// Its job step holds the job now (succeeded); while it does not, `next` says what brings it back.
-	// Without a job step (taken out since), the invitation names it
+	// Without a job step (taken out since), the invitation or the proposal names it
 	let held = $derived(mutualInterestJob(journey)?.holds === true);
 	let hasJobStep = $derived(journey.steps.some((step) => step.type === 'job'));
 	let next = $derived(
 		mutualInterestNext(journey, {
-			booking,
+			closed,
 			title: (step) => clientStep(step.type)?.title?.(step)
 		})
 	);
 	// The step the journey leads to (the meeting): what happens once it is done, as "Before you
-	// start" says it, while it is not done yet; and whether a meeting was booked (ending it keeps it)
+	// start" says it, while it is not done yet; and what was booked or sent (ending it keeps both)
 	let goal = $derived.by(() => {
 		const index = goalStepIndex(journey.steps);
 		const step = index === -1 ? undefined : journey.steps[index];
-		const texts = step && clientStep(step.type)?.goal;
+		const texts = step && clientStep(step.type, closed)?.goal;
 		return step && texts ? { step, texts } : undefined;
 	});
 	let afterBooking = $derived(
-		booking && goal && goal.step.status !== 'succeeded' ? goal.texts.next(ownerName) : undefined
+		goal && goal.step.status !== 'succeeded' ? goal.texts.next(ownerName) : undefined
 	);
-	let booked = $derived(goal?.texts.booking === true && goal.step.status === 'succeeded');
+	let done = $derived(goal?.texts.booking ? meetingProgress(goal.step.view) : undefined);
+	let stays = $derived(
+		[
+			done?.booked ? m.endDialog.booked : '',
+			done?.sentAt ? m.endDialog.sent(ownerName) : ''
+		].filter(Boolean)
+	);
 
 	onMount(() => {
 		// Shown: no longer counted as not seen. Whatever the counts the header read (they may be
@@ -174,7 +181,7 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 	</p>
 	{#if held}
 		<p class="text-sm">{m.holds}</p>
-	{:else if !hasJobStep && booking}
+	{:else if !hasJobStep && goal}
 		<p class="text-sm">{m.inInvitation}</p>
 	{/if}
 	{#if match.changed}
@@ -212,7 +219,7 @@ no promise of an email from Portfolio (decision 10: the meeting's invitation is 
 	open={confirming}
 	title={list.endDialog.title}
 	description={m.endDialog.description}
-	details={booked ? m.endDialog.booked : ''}
+	details={stays.join(' ')}
 	confirmLabel={list.endDialog.confirm}
 	busyLabel={list.endDialog.busy}
 	{busy}

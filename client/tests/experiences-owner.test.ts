@@ -1335,6 +1335,9 @@ test.describe('the owner’s setup', () => {
 		await expect(setup).toContainText('Get ready to share your link');
 		await expect(setup).toHaveAttribute('href', `/${DOMAIN}/admin?tab=start`);
 		const before = await progress();
+		// The experiences, what they want and their steps: never the calendar, which is optional,
+		// whether the API takes Google Calendar or not
+		expect(before.total).toBe(3);
 
 		// One experience counts as soon as the owner adds it on the page, without a reload: the
 		// page counts its own experiences

@@ -27,6 +27,7 @@ import { sealMatchToken } from './matchTokens';
 import { perfectJobOf } from './perfectJobs';
 import { hashValue, rateLimitKey, takeRateLimit } from './rateLimit';
 import type { RateLimit } from './rateLimit';
+import { jobsProposedTo } from './roleProposals';
 import type { TransitProvider } from './transit';
 import { ownerJourney, storedJourney } from './workflows';
 import { jobMatchCriteria, jobMatchMinScore } from './workflowSteps/jobMatch';
@@ -382,7 +383,7 @@ export async function candidateFeed(userId: string, after?: string, now = new Da
   if (!(await isProposed(userId, now))) throw new ForbiddenError(NOT_PROPOSED_TO_RECRUITERS);
   await touchDiscovery(userId, now);
 
-  const [bar, decisions, visits] = await Promise.all([
+  const [bar, decisions, visits, sent] = await Promise.all([
     candidateBar(userId),
     // Jobs they answered, or whose recruiter answered them: nothing to propose again once they or
     // its recruiter passed, a recruiter's interest to say
@@ -390,7 +391,9 @@ export async function candidateFeed(userId: string, after?: string, now = new Da
       { candidate: userId, $or: [{ candidateDecision: { $exists: true } }, { recruiterDecision: { $exists: true } }] },
       { job: 1, ...DECISIONS }
     ).lean<(PairDecisions & { job: Types.ObjectId })[]>(),
-    WorkflowInstance.find({ owner: userId }, { steps: 1 }).lean<{ steps?: unknown }[]>()
+    WorkflowInstance.find({ owner: userId }, { steps: 1 }).lean<{ steps?: unknown }[]>(),
+    // Sent on their page without booking a time, whatever job its recruiter picked there since
+    jobsProposedTo(userId)
   ]);
   const left = new Set<string>();
   const wanted = new Set<string>();
@@ -399,7 +402,7 @@ export async function candidateFeed(userId: string, after?: string, now = new Da
     if (decision.candidateDecision || hiddenFrom(decision, 'candidate')) left.add(jobId);
     else if (decision.recruiterDecision?.value === 'interested') wanted.add(jobId);
   }
-  for (const jobId of pickedOn(bar.jobSteps, visits.map((visit) => visit.steps))) left.add(jobId);
+  for (const jobId of [...pickedOn(bar.jobSteps, visits.map((visit) => visit.steps)), ...sent]) left.add(jobId);
 
   const cursor = readCursor(after);
   // Live in matching, of a recruiter who accepted the terms in force, never their own
@@ -480,7 +483,7 @@ export interface ProposedPair {
  * deal-breaker one that cannot be told today keeping them apart). Null otherwise, with what each
  * side decided of it. Whether the candidate is proposed to recruiters is the caller's
  * (isProposed); `exceptPicked` also leaves out a job its recruiter shared on the candidate's page
- * for recruiters, as their feed does
+ * for recruiters, or sent them from it, as their feed does
  */
 const candidatePair = async (
   candidateId: string,
@@ -489,15 +492,16 @@ const candidatePair = async (
 ): Promise<{ pair: ProposedPair; decisions: PairDecisions | null } | null> => {
   if (String(job.recruiter) === candidateId) return null;
   if (!(await isLiveInMatching(job))) return null;
-  const [decisions, bar, visit] = await Promise.all([
+  const [decisions, bar, visit, sent] = await Promise.all([
     decisionsOn(job._id, candidateId),
     candidateBar(candidateId),
     exceptPicked
       ? WorkflowInstance.findOne({ owner: candidateId, visitor: job.recruiter }, { steps: 1 }).lean<{ steps?: unknown }>()
-      : null
+      : null,
+    exceptPicked ? jobsProposedTo(candidateId, String(job._id)) : []
   ]);
   if (hiddenFrom(decisions, 'candidate')) return null;
-  if (visit && pickedOn(bar.jobSteps, [visit.steps]).has(String(job._id))) return null;
+  if (sent.length || (visit && pickedOn(bar.jobSteps, [visit.steps]).has(String(job._id)))) return null;
   const snapshot = toJobSnapshot(job);
   if (beyondReach(bar, snapshot)) return null;
   const scored = await scorePair(bar, snapshot);

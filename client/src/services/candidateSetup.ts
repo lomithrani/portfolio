@@ -9,7 +9,8 @@ import { isNetworkFailure } from './recruiter';
 // onboarding card ("Set your terms") and the owner's experiences page ("Get ready to share your
 // link"). The API says what the account has, never what it holds; this file turns it into the
 // items of one checklist, in its order, and what counts as done for each. Every item can be
-// skipped: none blocks the others, nor sharing the link.
+// skipped: none blocks the others, nor sharing the link. The calendar is optional: without it,
+// recruiters go through the steps and send a proposal instead of booking a time.
 
 // --- Shapes ------------------------------------------------------------------------------
 
@@ -72,8 +73,9 @@ export const readReadiness = (data: unknown): Readiness | null => {
 
 /**
  * The items of the checklist, in order: the experiences (résumé), what the owner wants (the
- * perfect job), the steps recruiters go through (the journey), the calendar they book in. Sharing
- * the link is what they lead to, not one of them: it is always offered, and never counted
+ * perfect job), the steps recruiters go through (the journey), the calendar they can book a time in
+ * (optional). Sharing the link is what they lead to, not one of them: it is always offered, and
+ * never counted
  */
 export const SETUP_ITEMS = ['resume', 'perfectJob', 'journey', 'calendar'] as const;
 export type SetupItemId = (typeof SETUP_ITEMS)[number];
@@ -82,8 +84,13 @@ export interface SetupItem {
 	id: SetupItemId;
 	done: boolean;
 	/**
-	 * Counted in the progress: every item but the calendar on a site that takes no Google Calendar
-	 * connection (nothing the owner can do about it)
+	 * The owner can do something about it here: every item but the calendar on a site that takes no
+	 * Google Calendar connection
+	 */
+	available: boolean;
+	/**
+	 * Counted in the progress: every item but the calendar, which is optional. It counts, as to do,
+	 * only once Google refused the access the owner had given: what they set up broke
 	 */
 	counted: boolean;
 }
@@ -91,7 +98,7 @@ export interface SetupItem {
 /**
  * Recruiters can book a slot (the calendar item is done): Google Calendar is connected on a site
  * that takes it, Google has not refused it since, and a meeting type turned on has hours to book.
- * Until then the meeting step offers no slot ("No online booking")
+ * Until then the page for recruiters offers no slot: they send a proposal without a time
  */
 export const calendarOpen = (calendar: Readiness['calendar']): boolean =>
 	calendar.configured && calendar.connected && !calendar.reconnect && calendar.enabledSchedules > 0;
@@ -104,7 +111,8 @@ export const calendarOpen = (calendar: Readiness['calendar']): boolean =>
  * - journey: the owner chose their steps (saved a journey, any journey, the gate or the meeting
  *   alone), and it leads to a meeting that no step before it blocks;
  * - calendar: Google Calendar is connected (and Google has not refused it since), with a meeting
- *   type turned on that has hours to book.
+ *   type turned on that has hours to book. Being proposed to recruiters by matching still needs it
+ *   (portfolio-common's discoveryRequirements), sharing the link does not.
  */
 export const setupItems = (readiness: Readiness): SetupItem[] => {
 	const { experiences, perfectJob, journey, calendar } = readiness;
@@ -117,7 +125,8 @@ export const setupItems = (readiness: Readiness): SetupItem[] => {
 	return SETUP_ITEMS.map((id) => ({
 		id,
 		done: done[id],
-		counted: id !== 'calendar' || calendar.configured
+		available: id !== 'calendar' || calendar.configured,
+		counted: id !== 'calendar' || (calendar.configured && calendar.reconnect)
 	}));
 };
 
@@ -135,13 +144,13 @@ const progressOf = (items: readonly SetupItem[]): SetupProgress => {
 	return { done, total: counted.length, complete: done === counted.length };
 };
 
-/** How far the checklist is: "2 of 4" */
+/** How far the checklist is: "2 of 3" */
 export const setupProgress = (readiness: Readiness): SetupProgress =>
 	progressOf(setupItems(readiness));
 
 /**
- * How far the owner is in setting their terms, the landing card's step 4: the items after the
- * experiences (the perfect job, the journey, the calendar)
+ * How far the owner is in setting their terms, the landing card's step 4: the items counted after
+ * the experiences (the perfect job, the journey, and the calendar only once its access broke)
  */
 export const termsProgress = (readiness: Readiness): SetupProgress =>
 	progressOf(setupItems(readiness).filter((item) => item.id !== 'resume'));

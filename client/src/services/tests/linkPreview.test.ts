@@ -66,9 +66,10 @@ describe('the picture of a preview', () => {
 	});
 
 	test('the page for recruiters promises nothing a journey may not ask, and stays neutral', () => {
-		// The default journey is a meeting alone, open to anyone signed out: no sign-in, no job, no
-		// score is asked of every recruiter. And anyone sees the picture where the link is posted:
-		// it never calls the owner a candidate (having a portfolio says nothing about looking)
+		// The default journey is its last step alone, a meeting anyone can book signed out (or a
+		// proposal, which needs a sign-in): no sign-in, no job, no score is asked of every recruiter.
+		// And anyone sees the picture where the link is posted: it never calls the owner a candidate
+		// (having a portfolio says nothing about looking)
 		for (const locale of LOCALES)
 			withLocale(locale, () => {
 				const { headline, accent, side, alt } = m.hire;

@@ -80,8 +80,8 @@ export const TERMS_REQUIRED = {
  * Whether the API under test takes Google Calendar connections (GOOGLE_CLIENT_SECRET set, any
  * value: CI sets a placeholder for the files of matching, whose candidates' calendar must count),
  * read as the account `api` signs in with (GET /appointments/calendar-status, which asks Google
- * nothing). The "Get started" checklist then counts the calendar: what a test expects of it
- * depends on it
+ * nothing). The "Get started" checklist offers to connect one only then (optional: it is never
+ * counted), and discovery asks for it only then
  */
 export const calendarConfigured = async (api: APIRequestContext): Promise<boolean> => {
 	const response = await api.get(`${API_URL}/appointments/calendar-status`);

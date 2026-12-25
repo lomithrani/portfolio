@@ -20,6 +20,7 @@ import {
   JobPosting,
   Match,
   RateLimitCounter,
+  RoleProposal,
   Skill,
   User,
   Workflow,
@@ -39,6 +40,7 @@ import { BOOKING_POPUP_REMINDER_MINUTES, CALENDAR_SCOPE, MAX_REMINDER_MINUTES, b
 import { m as calendarMessages } from '../services/googleCalendar.messages';
 import { logger } from '../services/logger';
 import { rateLimitKey } from '../services/rateLimit';
+import { roleProposalsKey } from '../services/roleProposals';
 import { jobImportAttemptsKey, jobImportCounters } from '../services/jobImport';
 import { stepSuggestionAttemptsKey, stepSuggestionCounters, stepSuggestionOwnerKey } from '../services/stepSuggestions';
 import { discoveryGrantsKey } from '../services/discovery';
@@ -403,6 +405,7 @@ const removeTestData = async (suffix: string) => {
   await PerfectJob.deleteMany({ user: { $in: userIds } });
   await WorkflowInstance.deleteMany({ $or: [{ owner: { $in: userIds } }, { visitor: { $in: userIds } }] });
   await Match.deleteMany({ $or: [{ candidate: { $in: userIds } }, { recruiter: { $in: userIds } }] });
+  await RoleProposal.deleteMany({ $or: [{ owner: { $in: userIds } }, { visitor: { $in: userIds } }] });
   await JobPosting.deleteMany({ recruiter: { $in: userIds } });
   await DiscoveryProfile.deleteMany({ user: { $in: userIds } });
   await Skill.deleteMany({ displayName: named });
@@ -1317,7 +1320,7 @@ describe('hiring journey gate', () => {
       `Booked via Portfolio by Jane Recruiter (${t.email('jane')})\nJob: Staff Engineer — Acme\n${WEB_ORIGIN}/opportunities/${jobId}`
     );
     const instance = await WorkflowInstance.findOne({ owner: owner.userId, visitor: other.userId }).lean();
-    expect(instance?.steps?.meeting.data).toEqual({ bookedAt: expect.any(Date) });
+    expect(instance?.steps?.meeting.data).toEqual({ reached: [{ job: jobId, bookedAt: expect.any(Date) }] });
     const journey = await call('GET', `/workflow/domains/${t.id('domain')}`, { cookie: other.cookie });
     expect(journey.json().steps.map((step: { status: string }) => step.status)).toEqual(['succeeded', 'succeeded']);
 
@@ -1411,7 +1414,7 @@ describe('hiring journey gate', () => {
       ].join('\n')
     );
     const instance = await WorkflowInstance.findOne({ owner: owner.userId, visitor: other.userId }).lean();
-    expect(instance?.steps?.meeting.data).toEqual({ bookedAt: expect.any(Date) });
+    expect(instance?.steps?.meeting.data).toEqual({ reached: [{ job: jobId, bookedAt: expect.any(Date) }] });
     expect(instance?.steps?.job.data).toMatchObject({ job: jobId });
   });
 
@@ -1449,7 +1452,7 @@ describe('hiring journey gate', () => {
     );
     // On their progress, which the mutual interest started: an open booking page keeps none otherwise
     const instance = await WorkflowInstance.findOne({ owner: owner.userId, visitor: other.userId }).lean();
-    expect(instance?.steps?.meeting.data).toEqual({ bookedAt: expect.any(Date) });
+    expect(instance?.steps?.meeting.data).toEqual({ reached: [{ job: jobId, bookedAt: expect.any(Date) }] });
   });
 
   it('never stops the owner on their own journey', async () => {
@@ -2261,6 +2264,18 @@ describe('no Google token in any API response', () => {
       body: { scheduleId, startTime: at('11:00'), name: 'Sweep', email: t.email('sweep-visitor') }
     });
     expect(booked.status).toBe(200);
+    // Or a proposal without booking a time (tests/roleProposals.test.ts covers it), which the
+    // account that owns the page reads, marks seen and removes
+    rateLimitKeys.add(roleProposalsKey(other.userId));
+    const proposed = await call('POST', `/workflow/domains/${sweepDomain}/steps/meeting`, {
+      cookie: other.cookie,
+      body: { input: { name: 'Sweep', message: 'A platform role in Lyon.' } }
+    });
+    expect(proposed.status).toBe(200);
+    expect((await call('GET', '/proposals/unseen', auth)).json()).toEqual({ unseen: 1 });
+    const [proposal] = (await call('GET', '/proposals', auth)).json().proposals;
+    expect((await call('PUT', '/proposals/seen', { ...auth, body: { until: proposal.sentAt } })).json()).toEqual({ unseen: 0 });
+    expect((await call('DELETE', `/proposals/${proposal._id}`, { ...auth, body: { until: proposal.sentAt } })).status).toBe(200);
     // Booked signed in: in the visitor's own list, checked with the owner's calendar
     rateLimitKeys.add(rateLimitKey('booked-meetings', other.userId));
     const bookedSignedIn = await call('POST', '/appointments/book', {

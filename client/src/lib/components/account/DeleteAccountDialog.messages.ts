@@ -22,6 +22,11 @@ export const m = defineMessages({
 			en: 'Your meeting types and bookings. If you connected Google Calendar, its tokens are deleted and Google is asked to revoke its access.',
 			fr: 'Vos types de rendez-vous et vos réservations. Si vous avez connecté Google Agenda, ses jetons sont supprimés et il est demandé à Google de révoquer son accès.'
 		},
+		/** Backed by: server/services/accountDeletion.ts (RoleProposal, as owner and as visitor) */
+		proposals: {
+			en: 'The proposals recruiters sent you from your page for recruiters, and those you sent.',
+			fr: 'Les propositions que des recruteurs vous ont envoyées depuis votre page recruteurs, et celles que vous avez envoyées.'
+		},
 		account: {
 			en: 'Your account: your email address, your Google account id and the terms you accepted.',
 			fr: "Votre compte : votre adresse e-mail, l'identifiant de votre compte Google et les conditions que vous avez acceptées."

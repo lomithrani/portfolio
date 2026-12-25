@@ -41,6 +41,7 @@ import {
   Match,
   PerfectJob,
   RateLimitCounter,
+  RoleProposal,
   Skill,
   User,
   Workflow,
@@ -434,6 +435,7 @@ afterEach(async () => {
   await Match.deleteMany({ $or: [{ candidate: { $in: users } }, { recruiter: { $in: users } }, { job: { $in: jobs } }] });
   await JobPosting.deleteMany({ _id: { $in: jobs } });
   await WorkflowInstance.deleteMany({ $or: [{ owner: { $in: users } }, { visitor: { $in: users } }] });
+  await RoleProposal.deleteMany({ $or: [{ owner: { $in: users } }, { visitor: { $in: users } }] });
   await Experience.deleteMany({ icon: new RegExp(`-${t.suffix}$`) });
   await Skill.deleteMany({ displayName: new RegExp(` ${t.skillTag}$`) });
   await CommuteCache.deleteMany({});
@@ -588,6 +590,16 @@ describe('GET /opportunities', () => {
     // Shared on their page for recruiters already: they are in touch through it
     const shared = await storeJob(other);
     await pickOnJourney(candidate, other, shared);
+    // Sent from their page without booking a time, though its recruiter picked another job there since
+    const sent = await storeJob(other);
+    await RoleProposal.create({
+      owner: candidate.id,
+      visitor: other.id,
+      job: sent,
+      name: 'Jane',
+      sentAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    });
     // Their own job, in matching (the candidate is a recruiter too)
     expect(await openRecruiterSpace(candidate.id)).toBe(true);
     await storeJob(candidate);

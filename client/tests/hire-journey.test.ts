@@ -30,9 +30,9 @@ import {
 // file alone): its owner adds, sets and orders the steps in the admin tab, and the e2e recruiter
 // goes through them on the Hire page (a note to read and confirm, one of their open job
 // descriptions to pick, which is scored against the owner's perfect job) before the meeting step
-// opens. No Google Calendar is connected: the
-// meeting step says online booking is unavailable (the booking itself is covered by the API's
-// tests). The recruiter is shared with the other recruiter files, which run in parallel: each
+// opens. No Google Calendar is connected: the last step takes a proposal, sent without a time, which
+// the owner reads on /opportunities/received; the tests of the booking answer its routes in the
+// browser (the booking itself is covered by the API's tests). The recruiter is shared with the other recruiter files, which run in parallel: each
 // test names its postings with its own tag and removes them afterwards. The e2e candidate (no
 // recruiter space, no acceptance of the terms) opens a recruiter space from the job step, with the
 // requests that would change it answered in the browser, so it stays that way.
@@ -95,7 +95,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-	// Back to the journey every portfolio starts with, and to a perfect job without criteria
+	// Back to the journey every portfolio starts with, and to a perfect job without criteria; the
+	// proposals the recruiter sent go with their tests (`seed:e2e` clears those of an interrupted run)
 	if (ownerApi) await setJourney('meeting');
 	if (ownerApi) await setPerfectJob({});
 	await ownerApi?.dispose();
@@ -158,12 +159,50 @@ const preflight = (request: Request) => ({
  */
 const stubMeetingType = (page: Page) => stubAppointments(page, DOMAIN);
 
-/** What the page never says of a meeting nobody can book: an invitation, how long it all takes */
+/** What the page never says while nobody can book: a meeting, a slot, an invitation */
 const MEETING_PROMISE =
-	/calendar invitation|invitation par e-mail|About (a|\d+) minutes?|minutes? environ/;
+	/calendar invitation|invitation par e-mail|Book a|time slot|Réserver|créneau|not available/;
+
+/** Removes the proposals the owner received, so each test starts from none */
+const clearProposals = async () => {
+	const { proposals } = await (await ownerApi.get(`${API_URL}/proposals`)).json();
+	for (const { _id, sentAt } of proposals) {
+		await ownerApi.delete(`${API_URL}/proposals/${_id}`, { data: { until: sentAt } });
+	}
+};
 
 test.describe('the admin page', () => {
 	const selectedTab = (page: Page) => page.getByRole('tab', { selected: true });
+
+	test('an owner whose calendar Google refused can go on without one', async ({ page }) => {
+		let revoked = true;
+		await stubApi(page, 'GET', '/appointments/calendar-status', () => ({
+			json: {
+				configured: true,
+				connected: false,
+				connectedAt: null,
+				revokedAt: revoked ? '2026-12-20T10:00:00.000Z' : null
+			}
+		}));
+		const asked = await stubApi(page, 'POST', '/appointments/disconnect', () => {
+			revoked = false;
+			return { json: { disconnected: true } };
+		});
+		await signIn(page, owner);
+		await gotoHydrated(page, `/${DOMAIN}/admin?tab=appointments`);
+		await expect(page.getByRole('alert')).toContainText(
+			"Google no longer accepts this app's access to your calendar"
+		);
+		// Google's window does not open here: said, then gone with the next thing done
+		await page.getByRole('button', { name: 'Reconnect Google Calendar' }).click();
+		const cancelled = page.getByText('Google authorization was cancelled or could not open.');
+		await expect(cancelled).toBeVisible();
+		await page.getByRole('button', { name: 'Go on without a calendar' }).click();
+		await expect(page.getByRole('button', { name: 'Connect Google Calendar' })).toBeFocused();
+		await expect(page.getByText('Google no longer accepts')).toHaveCount(0);
+		await expect(cancelled).toHaveCount(0);
+		expect(asked).toHaveLength(1);
+	});
 
 	test('`?tab=` opens a tab, and the address follows the tab shown', async ({ page }) => {
 		await setPerfectJob({});
@@ -261,11 +300,11 @@ test.describe('the admin page', () => {
 		);
 		await expect(item('journey')).toContainText('To ask for the job first:');
 		if (await calendarConfigured(ownerApi)) {
-			// A site that takes Google Calendar (CI's, for matching): the calendar is to do, and
-			// nobody books before it is open
-			await expect(item('calendar')).toHaveAttribute('data-state', 'toDo');
+			// A site that takes Google Calendar (CI's, for matching): the calendar is
+			// optional, and nobody books before it is open
+			await expect(item('calendar')).toHaveAttribute('data-state', 'optional');
 			await expect(item('journey')).toContainText(
-				'Recruiters can book once your calendar is open.'
+				'Until your calendar is open, recruiters send you their proposal without booking a time.'
 			);
 		} else {
 			// Nobody can book on this site (no Google Calendar): the item does not say they can
@@ -295,7 +334,7 @@ test.describe('the admin page', () => {
 		await gate.getByRole('button', { name: 'Use these steps' }).click();
 		const dialog = page.getByRole('alertdialog', { name: 'Replace your steps?' });
 		await expect(dialog).toContainText(
-			'Recruiters read a note (“About the role”), select or create a job, get the job scored, then book a meeting.'
+			'Recruiters read a note (“About the role”), select or create a job, get the job scored, then book a meeting or send you their proposal.'
 		);
 		await expect(dialog).toContainText(
 			'The changes you have not saved in the Hiring journey tab are lost too.'
@@ -307,7 +346,7 @@ test.describe('the admin page', () => {
 		// The button pressed is gone: the focus waits on the item's heading
 		await expect(item('journey').getByRole('heading', { name: /^Your steps/ })).toBeFocused();
 		await expect(item('journey')).toContainText(
-			'Recruiters read a note, select or create a job, get the job scored, then book a meeting.'
+			'Recruiters read a note, select or create a job, get the job scored, then book a meeting or send you their proposal.'
 		);
 
 		const saved = await ownerApi.get(`${API_URL}/workflow`);
@@ -466,7 +505,7 @@ test.describe('the admin page', () => {
 		await expect(resume).toContainText('your PDF is sent to Anthropic, in the United States');
 		// The calendar is not open yet: nobody books
 		await expect(journey).toContainText(
-			'You have not chosen your steps yet: today your page for recruiters asks nothing before the meeting. Recruiters can book once your calendar is open. Ask for the job first, or keep the meeting alone.'
+			'You have not chosen your steps yet: today your page for recruiters asks nothing before the meeting. Until your calendar is open, recruiters send you their proposal without booking a time. Ask for the job first, or keep the meeting alone.'
 		);
 		// The editor has read the journey too: it knows none was saved
 		await page.getByRole('tab', { name: 'Hiring journey' }).click();
@@ -647,7 +686,9 @@ test.describe('the hiring journey', () => {
 		await expect(editorSteps(page)).toHaveCount(1);
 		await expect(editorStep(page, 'Step 1: Book a meeting')).toBeVisible();
 		await expect(
-			page.getByText('Recruiters can book a meeting right away.', { exact: true })
+			page.getByText('Recruiters can book a meeting or send you their proposal right away.', {
+				exact: true
+			})
 		).toBeVisible();
 		const save = page.getByRole('button', { name: 'Save journey' });
 		await expect(save).toBeDisabled();
@@ -665,7 +706,9 @@ test.describe('the hiring journey', () => {
 		).toBeFocused();
 		await expect(editorStep(page, 'Step 2: Book a meeting')).toBeVisible();
 		await expect(
-			page.getByText('Recruiters select or create a job, then book a meeting.')
+			page.getByText(
+				'Recruiters select or create a job, then book a meeting or send you their proposal.'
+			)
 		).toBeVisible();
 
 		// Moved after it, the job step opens nothing: the journey cannot be saved, and says why at
@@ -687,7 +730,9 @@ test.describe('the hiring journey', () => {
 		await expect(editorStep(page, 'Step 1: Select or create a job')).toBeVisible();
 		await expect(jobStep.getByRole('button', { name: /^Move down/ })).toBeFocused();
 		await expect(
-			page.getByText('Recruiters select or create a job, then book a meeting.')
+			page.getByText(
+				'Recruiters select or create a job, then book a meeting or send you their proposal.'
+			)
 		).toBeVisible();
 		await save.click();
 		await expect(toasts(page).getByText('Hiring journey saved')).toBeVisible();
@@ -713,21 +758,29 @@ test.describe('the hiring journey', () => {
 			'Recruiters pick one of their open job descriptions'
 		);
 		await expect(step(page, 'Step 1: Select or create a job').getByRole('button')).toHaveCount(0);
-		await expect(step(page, 'Step 2: Book a meeting')).not.toContainText(
-			'Complete the step above first.'
+		// No meeting type here: the last step takes a proposal, which the owner sends to nobody
+		const last = step(page, 'Step 2: Send your proposal');
+		await expect(last).not.toContainText('Complete the step above first.');
+		await expect(last).toContainText('Recruiters send you their proposal here');
+		await expect(last.getByRole('textbox')).toHaveCount(0);
+		await expect(last.getByRole('link', { name: 'Proposals received' })).toHaveAttribute(
+			'href',
+			'/opportunities/received'
 		);
-		await expect(step(page, 'Step 2: Book a meeting')).toContainText(
-			'Online booking is not available right now.'
-		);
-		// No meeting type here: the note says why recruiters cannot go through the page, and where
-		// to change it; the link copied is the portfolio's, as it says
+		// The note says what recruiters do meanwhile, where the owner reads it, and where the calendar
+		// is opened; the link copied is the portfolio's, as it says
 		const ownerNote = page.locator('[data-owner-note]');
 		await expect(ownerNote).toContainText(
-			'Recruiters cannot go through your steps nor book until your calendar is open.'
+			'Recruiters go through your steps, then send you their proposal'
 		);
-		await expect(
-			ownerNote.getByRole('link', { name: 'Open my calendar settings' })
-		).toHaveAttribute('href', `/${DOMAIN}/admin?tab=appointments`);
+		await expect(ownerNote.getByRole('link', { name: 'Proposals received' })).toHaveAttribute(
+			'href',
+			'/opportunities/received'
+		);
+		await expect(ownerNote.getByRole('link', { name: 'open your calendar' })).toHaveAttribute(
+			'href',
+			`/${DOMAIN}/admin?tab=appointments`
+		);
 		await expect(ownerNote).toContainText(
 			'It opens your portfolio. From there, “Propose a role” leads recruiters to your page for recruiters.'
 		);
@@ -747,7 +800,7 @@ test.describe('the hiring journey', () => {
 			.getByRole('list', { name: 'Checklist' })
 			.locator('[data-item="journey"]');
 		await expect(journeyItem).toContainText(
-			'Recruiters select or create a job, then book a meeting.'
+			'Recruiters select or create a job, then book a meeting or send you their proposal.'
 		);
 		await expect(journeyItem).toContainText(
 			'A job is asked for, but it is not scored against what you want before the meeting. To score it first:'
@@ -787,7 +840,7 @@ test.describe('the hiring journey', () => {
 		).toBeFocused();
 		await expect(
 			page.getByText(
-				'Recruiters read a note (“Before you book”), select or create a job, then book a meeting.'
+				'Recruiters read a note (“Before you book”), select or create a job, then book a meeting or send you their proposal.'
 			)
 		).toBeVisible();
 		await save.click();
@@ -816,21 +869,21 @@ test.describe('the hiring journey', () => {
 		await blockGoogle(visitor);
 		await signIn(visitor, recruiter);
 		await gotoHydrated(visitor, `/${DOMAIN}/hire`);
-		// No Google Calendar here: the page says no meeting is taken online, and its steps stay
-		// read-only until one can be booked (a recruiter never writes a job for nothing)
+		// No Google Calendar here: the steps are gone through all the same, to a proposal
 		await expect(
 			visitor.getByText(
-				`${DOMAIN} does not take meeting requests online right now: the steps open once they do.`
+				`${DOMAIN} asks recruiters to complete 2 steps first. Then send your proposal.`
 			)
 		).toBeVisible();
 		const noteStep = step(visitor, 'Step 1: Before you book');
 		const jobStep = step(visitor, 'Step 2: Select or create a job');
 		const meetingStep = step(visitor, 'Step 3: Book a meeting');
-		await expect(noteStep).toBeVisible();
-		await expect(journeySteps(visitor).getByRole('button')).toHaveCount(0);
-		await expect(noteStep.locator('strong')).toHaveCount(0);
+		await expect(noteStep.getByRole('button', { name: 'I have read this' })).toBeVisible();
+		await expect(step(visitor, 'Step 3: Send your proposal')).toContainText(
+			'Complete the steps above first.'
+		);
 
-		// With a meeting type to book, the steps open
+		// With a meeting type to book, the last step is the meeting
 		await stubMeetingType(visitor);
 		await gotoHydrated(visitor, `/${DOMAIN}/hire`);
 		await expect(jobStep).toContainText('Complete the step above first.');
@@ -1014,6 +1067,8 @@ test.describe('the hiring journey', () => {
 
 		// The candidate's number shows before booking
 		await expect(page.getByText('Phone call · +33 1 23 45 67 89')).toBeVisible();
+		// The calendar first (its month is the horizon's first): the date may be in the next one
+		await expect(page.getByRole('application', { name: 'Pick a date' })).toBeVisible();
 		const cell = page.locator(`[role="button"][data-value="${date}"]`);
 		if (!(await cell.isVisible()))
 			await page.getByRole('button', { name: /next/i }).first().click();
@@ -1141,7 +1196,9 @@ test.describe('the hiring journey', () => {
 
 		await expect(toasts(page).getByText('Job picked')).toBeVisible();
 		await expect(jobStep).toContainText(`Staff engineer ${tag} · E2E Corp`);
-		await expect(meetingStep).toContainText('Pick a time slot that suits you.');
+		await expect(meetingStep).toContainText(
+			'Pick a time slot that suits you, or send your proposal without one.'
+		);
 		// Its one meeting type (answered in the browser) has no free date
 		await expect(meetingStep).toContainText('No date is open for booking in the next 30 days.');
 
@@ -1204,7 +1261,7 @@ test.describe('the hiring journey', () => {
 		const sharedOn = jobStep.locator('p', { hasText: /^You shared / });
 		await expect(sharedOn).toHaveText(
 			new RegExp(
-				`^You shared Staff <b>engineer</b> ${tag} · E2E Corp on \\d{1,2}\\s\\w+\\s\\d{4}: ${DOMAIN} reads that version\\.$`
+				`^You shared Staff <b>engineer</b> ${tag} · E2E Corp on \\d{1,2}\\s\\w+\\s\\d{4}: ${DOMAIN} reads that version once you complete the last step\\.$`
 			)
 		);
 		await expect(sharedOn.locator('time')).toHaveCount(1);
@@ -1357,7 +1414,7 @@ test.describe('the hiring journey', () => {
 		await jobStep.getByRole('link', { name: 'Write a new job description' }).click();
 		await expect(page).toHaveURL(new RegExp(`/recruiter/jobs/new\\?journey=${DOMAIN}$`));
 		await expect(page.getByRole('note')).toContainText(
-			`you go back to the hiring journey of ${DOMAIN} to pick it`
+			`you go back to the hiring journey of ${DOMAIN} to share it`
 		);
 		await expect(page.getByRole('link', { name: 'Back to the hiring journey' })).toHaveAttribute(
 			'href',
@@ -1368,7 +1425,8 @@ test.describe('the hiring journey', () => {
 		// selected, the job step open on it although another job was picked before
 		await page.getByRole('textbox', { name: 'Job title' }).fill(`Platform lead ${tag}`);
 		await page.getByRole('textbox', { name: 'Company' }).fill('E2E Corp');
-		await page.getByLabel('Status', { exact: true }).selectOption('open');
+		// Written for this journey, which takes an open job: it starts open
+		await expect(page.getByLabel('Status', { exact: true })).toHaveValue('open');
 		await page.getByRole('textbox', { name: 'Job description' }).fill('## The job\n\nLead it.');
 		await page.getByRole('textbox', { name: 'City', exact: true }).fill('Paris');
 		await page.getByRole('textbox', { name: 'Minimum pay' }).fill('60 000');
@@ -1467,9 +1525,10 @@ test.describe('the hiring journey', () => {
 			`Product designer ${tag}`
 		);
 		await expect(
-			page.getByText(`you go back to the hiring journey of ${DOMAIN} to pick it`)
+			page.getByText(`you go back to the hiring journey of ${DOMAIN} to share it`)
 		).toBeVisible();
-		await page.getByLabel('Status', { exact: true }).selectOption('open');
+		// Written for this journey, which takes an open job: it starts open
+		await expect(page.getByLabel('Status', { exact: true })).toHaveValue('open');
 		await page.getByRole('button', { name: 'Create job description' }).click();
 		await page
 			.getByRole('alertdialog', { name: 'Open this job description?' })
@@ -1591,7 +1650,9 @@ test.describe('the hiring journey', () => {
 			.getByRole('button', { name: /^Move down/ })
 			.click();
 		await expect(
-			page.getByText('Recruiters select or create a job, get the job scored, then book a meeting.')
+			page.getByText(
+				'Recruiters select or create a job, get the job scored, then book a meeting or send you their proposal.'
+			)
 		).toBeVisible();
 		await page.getByRole('button', { name: 'Save journey' }).click();
 		await expect(toasts(page).getByText('Hiring journey saved')).toBeVisible();
@@ -1926,7 +1987,7 @@ test.describe('the hiring journey', () => {
 		await jobStep.getByRole('radio', { name: new RegExp(`Remote engineer ${tag}`) }).check();
 		await jobStep.getByRole('button', { name: 'Continue with this job' }).click();
 		await expect(matchStep).toContainText(`Remote engineer ${tag} scores 100 out of 100.`);
-		await expect(meetingStep).toContainText('Pick a time slot that suits you.');
+		await expect(meetingStep).toContainText('Pick a time slot that suits you');
 
 		// The owner asks for more: the same job is checked again, and does not pass anymore
 		await setPerfectJob({
@@ -1943,6 +2004,352 @@ test.describe('the hiring journey', () => {
 		await expect(meetingStep).toContainText('Complete the steps above first.');
 	});
 
+	test('with no calendar open, a recruiter goes through the steps and sends their proposal, which the owner reads', async ({
+		page,
+		browser
+	}) => {
+		await clearProposals();
+		// A journey without a score: its shares are not counted against the day's. Its last step has an
+		// id of its own, as in the tests below: a proposal sent is kept under it, for the tests after
+		await setSteps(
+			{ id: 'note', type: 'note', config: { title: 'Before we talk', text: 'Remote only.' } },
+			{ id: 'job', type: 'job' },
+			{ id: `meeting-${tag}`, type: 'meeting' }
+		);
+		const title = `Staff engineer ${tag}`;
+		await createJob(recruiterApi, { title, status: 'open' });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		await step(page, 'Step 1: Before we talk')
+			.getByRole('button', { name: 'I have read this' })
+			.click();
+		const jobStep = step(page, 'Step 2: Select or create a job');
+		await jobStep.getByRole('radio', { name: new RegExp(title) }).check();
+		await jobStep.getByRole('button', { name: 'Continue with this job' }).click();
+		// Picked is not sent: said while the last step is to do
+		await expect(jobStep).toContainText(`${title} · E2E Corp: not sent yet.`);
+		// The toast is over the page on a phone: gone before the form is used
+		await expect(toasts(page).getByText('Job picked')).toHaveCount(0, { timeout: 10_000 });
+		expect(await (await ownerApi.get(`${API_URL}/proposals`)).json()).toEqual({
+			proposals: [],
+			more: false
+		});
+
+		// Everything the owner gets is said before it is sent; the message is optional with a job
+		const last = step(page, 'Step 3: Send your proposal');
+		await expect(
+			last.getByText(`${DOMAIN} gets ${title} · E2E Corp, your name and your email address`)
+		).toContainText('e2e.recruiter@example.com');
+		await expect(last.getByRole('radio')).toHaveCount(0);
+		const name = last.getByLabel('Your name *');
+		await expect(name).toHaveValue('Rita Recruiter');
+		await name.fill('');
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(name).toBeFocused();
+		await expect(name).toHaveAttribute('aria-invalid', 'true');
+		await name.fill('Rita from E2E Corp');
+		await last.getByLabel('Your message (optional)').fill('Free on Monday?');
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+		await expect(last).toContainText('Portfolio sends no email about it');
+		await expect(jobStep).not.toContainText('not sent yet');
+		await expect(last).toContainText(/You sent your proposal on \d{1,2}\s\w+\s\d{4}\./);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			390
+		);
+
+		// The owner is told on their account menu, reads who wrote and the job, and can answer
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const ownerPage = await context.newPage();
+		await blockGoogle(ownerPage);
+		await signIn(ownerPage, owner);
+		await gotoHydrated(ownerPage, `/${DOMAIN}/hire`);
+		await ownerPage
+			.locator('[data-owner-note]')
+			.getByRole('link', { name: 'Proposals received' })
+			.click();
+		const received = ownerPage.getByRole('listitem').filter({ hasText: 'Rita from E2E Corp' });
+		await expect(received).toContainText('Free on Monday?');
+		await expect(received).toContainText('e2e.recruiter@example.com');
+		await expect(received.getByRole('link', { name: 'Reply by email' })).toHaveAttribute(
+			'href',
+			/^mailto:e2e\.recruiter@example\.com\?subject=/
+		);
+		await received.getByRole('link', { name: new RegExp(title) }).click();
+		await expect(ownerPage).toHaveURL(/\/opportunities\/[0-9a-f]{24}$/);
+		await expect(ownerPage.getByRole('heading', { name: title }).first()).toBeVisible();
+		await context.close();
+		await clearProposals();
+	});
+
+	test('a proposal sent is said when the page is loaded again, and one sent again takes its place', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: 'job', type: 'job' }, { id: `meeting-${tag}`, type: 'meeting' });
+		const job = await createJob(recruiterApi, { title: `Staff engineer ${tag}`, status: 'open' });
+		await submitStep('job', { jobId: job._id });
+		await submitStep(`meeting-${tag}`, { name: 'Rita Recruiter', message: 'Free on Monday?' });
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		const last = step(page, 'Step 2: Send your proposal');
+		await expect(last).toContainText(/You sent your proposal on \d{1,2}\s\w+\s\d{4}\./);
+		// Everything is done: the last step is the one unfolded
+		await last.getByRole('button', { name: 'Change it and send it again' }).click();
+		await expect(last.getByLabel('Your name *')).toBeFocused();
+		await expect(last).toContainText('This replaces the proposal you sent on');
+		const message = last.getByLabel('Your message (optional)');
+		await message.fill('Free on Tuesday?');
+		// Changed their mind: nothing is sent, and what was typed is there should they go back to it
+		await last.getByRole('button', { name: 'Cancel' }).click();
+		await expect(last.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+		await last.getByRole('button', { name: 'Change it and send it again' }).click();
+		await expect(message).toHaveValue('Free on Tuesday?');
+		// Another step opened meanwhile (one shows at a time) loses nothing of it either
+		await step(page, 'Step 1: Select or create a job')
+			.getByRole('button', { name: /^Change/ })
+			.click();
+		await expect(message).toHaveCount(0);
+		await last.getByRole('button', { name: /^Open/ }).click();
+		await expect(message).toHaveValue('Free on Tuesday?');
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+		const { proposals } = await (await ownerApi.get(`${API_URL}/proposals`)).json();
+		expect(proposals).toHaveLength(1);
+		expect(proposals[0]).toMatchObject({ message: 'Free on Tuesday?', seen: false });
+		await clearProposals();
+	});
+
+	test('each job is sent once: another one is to send, never under the words of the first', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: 'job', type: 'job' }, { id: `meeting-${tag}`, type: 'meeting' });
+		const [first, second] = [`First engineer ${tag}`, `Second engineer ${tag}`];
+		const jobA = await createJob(recruiterApi, { title: first, status: 'open' });
+		const jobB = await createJob(recruiterApi, { title: second, status: 'open' });
+		await submitStep('job', { jobId: jobA._id });
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		const jobStep = step(page, 'Step 1: Select or create a job');
+		const last = step(page, 'Step 2: Send your proposal');
+		await last.getByLabel('Your name *').fill('Rita Recruiter');
+		await last.getByLabel('Your message (optional)').fill('About the first one');
+		// Picked in another tab meanwhile: what was written is not sent about it
+		await submitStep('job', { jobId: jobB._id });
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.getByRole('alert')).toHaveText('This hiring journey changed.');
+		await expect(last).toContainText(`gets ${second} · E2E Corp, your name`);
+		expect((await (await ownerApi.get(`${API_URL}/proposals`)).json()).proposals).toEqual([]);
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.locator('[data-proposal-sent]')).toContainText(`${second} · E2E Corp`);
+
+		// The first one now: not sent yet, whatever was sent about the second
+		await submitStep('job', { jobId: jobA._id });
+		await page.reload();
+		await expect(last).toContainText(
+			'What you booked or sent before was not about this job: it is not sent yet.'
+		);
+		await expect(jobStep).toContainText(`${first} · E2E Corp: not sent yet.`);
+		// Back on the second one, which the owner has: nothing to send again
+		await submitStep('job', { jobId: jobB._id });
+		await page.reload();
+		await expect(last).toContainText(/You sent your proposal on/);
+		await expect(jobStep).not.toContainText('not sent yet');
+		await clearProposals();
+	});
+
+	test('a change held back by another job leaves both ways open, and a failure keeps the focus', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: 'job', type: 'job' }, { id: `meeting-${tag}`, type: 'meeting' });
+		const jobA = await createJob(recruiterApi, { title: `First engineer ${tag}`, status: 'open' });
+		const jobB = await createJob(recruiterApi, { title: `Second engineer ${tag}`, status: 'open' });
+		await submitStep('job', { jobId: jobA._id });
+		await submitStep(`meeting-${tag}`, { name: 'Rita Recruiter' });
+		await stubAppointments(page, DOMAIN, { dates: [dayFromToday(1)], horizonDays: 30 });
+		// The first send fails, the next ones go on to the API
+		await stubApi(
+			page,
+			'POST',
+			`/workflow/domains/${DOMAIN}/steps/meeting-${tag}`,
+			(_request, index) => (index === 0 ? { status: 503, text: 'Unavailable' } : undefined)
+		);
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		const last = step(page, 'Step 2: Book a meeting');
+		await last.getByRole('button', { name: 'Change it and send it again' }).click();
+		await last.getByLabel('Your message (optional)').fill('Free on Tuesday?');
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.getByRole('alert')).toBeFocused();
+
+		// Another job picked in another tab: the change was not about it
+		await submitStep('job', { jobId: jobB._id });
+		await last.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(last.getByRole('alert')).toHaveText('This hiring journey changed.');
+		const book = last.getByRole('radio', { name: /^Book a time/ });
+		await expect(last.getByRole('radio', { name: /^Send my proposal without/ })).toBeChecked();
+		await book.check();
+		await expect(last.getByRole('application', { name: 'Pick a date' })).toBeVisible();
+		await expect(last.getByRole('button', { name: 'Send my proposal' })).toHaveCount(0);
+		await clearProposals();
+	});
+
+	test('a calendar refused after a booking says that nothing else was booked', async ({ page }) => {
+		await setSteps({ id: `meeting-${tag}`, type: 'meeting' });
+		const date = dayFromToday(1);
+		await stubAppointments(page, DOMAIN, { dates: [date], horizonDays: 30, slots: [slotOn(date)] });
+		let refused = false;
+		await stubApi(page, 'GET', `/appointments/domains/${DOMAIN}/schedules`, () =>
+			refused ? { json: [] } : undefined
+		);
+		// The day's free times are asked for again
+		await stubApi(page, 'GET', '/appointments/available-slots**', () =>
+			refused ? { status: 409, text: 'Google Calendar must be connected again' } : undefined
+		);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		await expect(page.getByRole('application', { name: 'Pick a date' })).toBeVisible();
+		const cell = page.locator(`[role="button"][data-value="${date}"]`);
+		if (!(await cell.isVisible()))
+			await page.getByRole('button', { name: /next/i }).first().click();
+		await cell.click();
+		await page
+			.getByRole('button', { name: /^\d{1,2}:\d{2}/ })
+			.first()
+			.click();
+		await page.getByLabel('Your name *').fill('Rita');
+		await page.getByLabel('Your email *').fill('rita@example.com');
+		await page.getByRole('button', { name: 'Confirm booking' }).click();
+		await expect(page.getByRole('button', { name: 'Book another slot' })).toBeVisible();
+		refused = true;
+		await page.getByRole('button', { name: 'Book another slot' }).click();
+		await expect(
+			page.getByText('no other time was booked. Nothing changes for the meeting you booked before.')
+		).toBeVisible();
+		await expect(page.getByText('nothing was booked')).toHaveCount(0);
+	});
+
+	test('a calendar that turns out to be closed says that nothing was booked, and leaves the proposal', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: `meeting-${tag}`, type: 'meeting' });
+		// Google refuses the owner's access when the dates are asked for: no meeting type is left
+		let closed = false;
+		await stubApi(page, 'GET', `/appointments/domains/${DOMAIN}/schedules`, () => ({
+			json: closed ? [] : [meetingType()]
+		}));
+		await stubApi(page, 'GET', '/appointments/available-dates**', () => {
+			closed = true;
+			return { status: 409, text: 'Google Calendar must be connected again' };
+		});
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		const note = page.getByText(
+			`${DOMAIN}'s calendar does not take bookings right now: nothing was booked. You can send your proposal instead.`
+		);
+		await expect(note).toBeVisible();
+		await expect(page.getByRole('radio')).toHaveCount(0);
+		await page.getByLabel('Your message *').fill('A lead role in Lyon.');
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(page.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+		await expect(page.getByText('nothing was booked')).toHaveCount(0);
+		await clearProposals();
+	});
+
+	test('with a calendar open, a recruiter chooses: what was typed goes from one way to the other', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: `meeting-${tag}`, type: 'meeting' });
+		const date = dayFromToday(1);
+		const slot = slotOn(date);
+		await stubAppointments(page, DOMAIN, { dates: [date], horizonDays: 30, slots: [slot] });
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		const book = page.getByRole('radio', { name: /^Book a time/ });
+		const send = page.getByRole('radio', { name: /^Send my proposal without a time/ });
+		await expect(book).toBeChecked();
+		await send.check();
+		// No job asked for: the message is all the owner reads
+		const message = page.getByLabel('Your message *');
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(message).toBeFocused();
+		await message.fill('A lead role in Lyon, 60 to 70 k€.');
+
+		// The booking has the same words, and gives them back
+		await book.check();
+		// The calendar first (its month is the horizon's first): the date may be in the next one
+		await expect(page.getByRole('application', { name: 'Pick a date' })).toBeVisible();
+		const cell = page.locator(`[role="button"][data-value="${date}"]`);
+		if (!(await cell.isVisible()))
+			await page.getByRole('button', { name: /next/i }).first().click();
+		await cell.click();
+		await page
+			.getByRole('button', { name: /^\d{1,2}:\d{2}/ })
+			.first()
+			.click();
+		await expect(page.getByLabel('Notes (optional)')).toHaveValue(
+			'A lead role in Lyon, 60 to 70 k€.'
+		);
+		await send.check();
+		await expect(message).toHaveValue('A lead role in Lyon, 60 to 70 k€.');
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(page.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+
+		// A time can be booked too
+		await page.getByRole('button', { name: 'Book a time too' }).click();
+		await expect(page.locator(`[role="button"][data-value="${date}"]`).first()).toBeAttached();
+		await expect(page.getByRole('heading', { name: 'Proposal sent' })).toBeVisible();
+		await clearProposals();
+	});
+
+	test('the terms in force are accepted in the form, then the proposal is sent', async ({
+		page
+	}) => {
+		await clearProposals();
+		await setSteps({ id: `meeting-${tag}`, type: 'meeting' });
+		// The API asks for the terms (answered in the browser: this recruiter accepted them)
+		const consents = await stubApi(page, 'PUT', '/me/consent', () => ({
+			status: 200,
+			json: { user: { _id: recruiter.ownerId, termsVersion: LEGAL_VERSION } }
+		}));
+		await stubApi(
+			page,
+			'POST',
+			`/workflow/domains/${DOMAIN}/steps/meeting-${tag}`,
+			(_request, index) =>
+				index === 0
+					? {
+							status: 422,
+							json: {
+								type: 'validation',
+								property: 'consent',
+								message: 'Confirm your age and accept the terms of use to send your proposal'
+							}
+						}
+					: undefined
+		);
+		await signIn(page, recruiter);
+		await gotoHydrated(page, `/${DOMAIN}/hire`);
+		await page.getByLabel('Your message *').fill('A lead role in Lyon.');
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		const box = page.getByRole('checkbox');
+		await expect(box).toBeFocused();
+		await expect(box).not.toBeChecked();
+		// Not ticked: nothing is sent
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(box).toBeFocused();
+		expect(consents).toHaveLength(0);
+		await box.check();
+		await page.getByRole('button', { name: 'Send my proposal' }).click();
+		await expect(page.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
+		expect(consents).toHaveLength(1);
+		await clearProposals();
+	});
+
 	test('a portfolio with the meeting step only is the booking page, as before', async ({
 		page
 	}) => {
@@ -1954,27 +2361,32 @@ test.describe('the hiring journey', () => {
 			page.getByRole('heading', { level: 1, name: `Propose a role to ${DOMAIN}` })
 		).toBeVisible();
 		await expect(journeySteps(page)).toHaveCount(0);
-		// No Google Calendar here: nothing can be booked, and nothing promises a meeting
+		// No Google Calendar here: a proposal is sent instead, and nothing promises a meeting
 		await expect(
-			page.getByText(`${DOMAIN} does not take meeting requests online right now.`)
+			page.getByText('Send your proposal: your name and a few words about the role.')
 		).toBeVisible();
-		await expect(page.getByText('Online booking is not available right now.')).toBeVisible();
-		await expect(page.getByRole('region', { name: 'Before you start' })).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Before you start' })).toContainText(
+			'A Google account, to sign in'
+		);
+		await expect(
+			page.getByText(
+				`Sign in to send your proposal: ${DOMAIN} can answer at your account's email address.`
+			)
+		).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 		await expect(page.getByText(MEETING_PROMISE)).toHaveCount(0);
 
 		// With a meeting type to book: what the page offers, how long it takes, that it needs no account
 		await stubMeetingType(page);
 		await gotoHydrated(page, `/${DOMAIN}/hire`);
 		await expect(
-			page.getByText(
-				"Pick a time slot that suits you — you'll receive a calendar invitation by email."
-			)
+			page.getByText('Pick a time slot that suits you, or send your proposal without one.')
 		).toBeVisible();
 		const before = page.getByRole('region', { name: 'Before you start' });
 		await expect(before).toContainText('About 2 minutes');
-		await expect(before).toContainText('Nothing to prepare, and no account needed.');
+		await expect(before).toContainText('Nothing to prepare, and no account needed to book.');
 		await expect(before.getByRole('list', { name: 'What each step asks' })).toHaveCount(0);
-		await expect(page.getByText('Online booking is not available right now.')).toHaveCount(0);
+		await expect(page.getByRole('radio', { name: /^Book a time/ })).toBeChecked();
 	});
 
 	test('with a meeting type to book, "Before you start" says what the steps take, also on a phone', async ({
@@ -1994,7 +2406,7 @@ test.describe('the hiring journey', () => {
 
 		await expect(
 			page.getByText(
-				`${DOMAIN} asks recruiters to complete 3 steps first. Then pick a time slot: you'll receive a calendar invitation by email.`
+				`${DOMAIN} asks recruiters to complete 3 steps first. Then pick a time slot, or send your proposal without one.`
 			)
 		).toBeVisible();
 		// What each step asks (the steps after the first are locked below), what to have at hand, how
@@ -2007,12 +2419,12 @@ test.describe('the hiring journey', () => {
 				`Before you book.*\\s*Read ${DOMAIN}'s note, then confirm that you have read it\\.`
 			),
 			new RegExp(
-				`Select or create a job\\s*Pick one of your open job descriptions, or write a new one \\(that takes longer\\)\\. ${DOMAIN} sees it in the meeting invitation\\.`
+				`Select or create a job\\s*Pick one of your open job descriptions, or write a new one \\(that takes longer\\)\\. ${DOMAIN} gets it once you complete the last step\\.`
 			),
 			new RegExp(
 				`Get the job scored\\s*Your job is scored out of 100 against ${DOMAIN}'s criteria: you see your score, never what they ask for\\. At least 70 opens the next step\\.`
 			),
-			/Book a meeting\s*Pick a time slot, then give your name and email address\./
+			/Book a meeting\s*Pick a time slot and give your name and email address, or send your proposal without one\./
 		]);
 		await expect(before).toContainText('About 8 minutes');
 		await expect(before.getByRole('definition').getByRole('listitem')).toHaveText([
@@ -2020,7 +2432,7 @@ test.describe('the hiring journey', () => {
 			'The job description and its pay range, or its PDF where import is offered'
 		]);
 		await expect(before).toContainText(
-			`Once you book, you receive a calendar invitation by email, and the meeting goes into ${DOMAIN}'s calendar: only then do they get your name and email address.`
+			`Once you book, you receive a calendar invitation by email, and the meeting goes into ${DOMAIN}'s calendar. If you send your proposal instead, ${DOMAIN} reads it on Portfolio. Only then do they get your name and email address.`
 		);
 		// Described with its steps once the page knows the meeting can be booked
 		await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -2082,11 +2494,11 @@ test.describe('the hiring journey', () => {
 		).toBeVisible();
 		await expect(failure).toHaveCount(0);
 		await expect(step(page, 'Step 2: Book a meeting')).toContainText(
-			'Pick a time slot that suits you.'
+			'Pick a time slot that suits you'
 		);
 	});
 
-	test('the page is rendered on the server: without JavaScript it shows the steps, and promises no meeting nobody can book', async ({
+	test('the page is rendered on the server: without JavaScript it shows the steps, and promises no meeting while nobody can book', async ({
 		browser
 	}) => {
 		await setSteps(
@@ -2108,28 +2520,26 @@ test.describe('the hiring journey', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: `Propose a role to ${DOMAIN}` })
 		).toBeVisible();
-		// No Google Calendar here: the journey leads to a meeting nobody can book. The page says so,
-		// and neither "Before you start" nor the description promises it (what they say when it can
-		// be booked: the test above, and BeforeYouStart.test.ts for the server's render)
+		// No Google Calendar here: the journey leads to a proposal, which the page, "Before you start"
+		// and the description say in place of the meeting (what they say when it can be booked: the
+		// test above, and hirePageRender.test.ts for the server's render)
 		await expect(
 			page.getByText(
-				`${DOMAIN} does not take meeting requests online right now: the steps open once they do.`
+				`${DOMAIN} asks recruiters to complete 3 steps first. Then send your proposal.`
 			)
 		).toBeVisible();
-		await expect(page.getByRole('region', { name: 'Before you start' })).toHaveCount(0);
-		await expect(page.getByText(MEETING_PROMISE)).toHaveCount(0);
-		// The steps, as anyone signed out stands in them, read-only: the note to read first (not
-		// unfolded: nothing can be booked after it), the rest locked. With a meeting type to book,
-		// the served page unfolds the first step and says what the steps take: hirePageRender.test.ts
-		await expect(journeySteps(page).getByRole('listitem')).toHaveCount(4);
-		await expect(step(page, 'Step 1: Before you book')).toContainText(
-			'Read the note, then confirm that you have read it.'
+		await expect(page.getByRole('region', { name: 'Before you start' })).toContainText(
+			'About 8 minutes'
 		);
-		await expect(step(page, 'Step 1: Before you book').locator('strong')).toHaveCount(0);
+		await expect(page.locator('main').getByText(MEETING_PROMISE)).toHaveCount(0);
+		// The steps, as anyone signed out stands in them: the note to read first, unfolded, the rest
+		// locked
+		await expect(journeySteps(page).getByRole('listitem')).toHaveCount(4);
+		await expect(step(page, 'Step 1: Before you book').locator('strong')).toHaveText('remote');
 		await expect(step(page, 'Step 2: Select or create a job (locked)')).toContainText(
 			'Complete the step above first.'
 		);
-		await expect(step(page, 'Step 4: Book a meeting (locked)')).toContainText(
+		await expect(step(page, 'Step 4: Send your proposal (locked)')).toContainText(
 			'Complete the steps above first.'
 		);
 		// Said in a <noscript>, which a browser shows with its scripts turned off (Playwright only
@@ -2144,8 +2554,8 @@ test.describe('the hiring journey', () => {
 		const placeholders = page.locator('.animate-pulse');
 		expect(await placeholders.count()).toBeGreaterThan(0);
 		for (const placeholder of await placeholders.all()) await expect(placeholder).toBeHidden();
-		// Described for a shared link too, without the steps or a duration
-		const description = `${DOMAIN}'s page for recruiters. They do not take meeting requests online right now.`;
+		// Described for a shared link too
+		const description = `On ${DOMAIN}'s page for recruiters: read a note, select or create a job, get the job scored, then send your proposal, in about 8 minutes.`;
 		await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
 		await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
 			'content',
@@ -2157,22 +2567,21 @@ test.describe('the hiring journey', () => {
 		await page.goto(`/${DOMAIN}/hire?lang=fr`);
 		await expect(
 			page.getByText(
-				`${DOMAIN} ne prend pas de demandes de rendez-vous en ligne pour le moment : les étapes s'ouvriront dès que ce sera le cas.`
+				`${DOMAIN} demande aux recruteurs de terminer d'abord 3 étapes. Envoyez ensuite votre proposition.`
 			)
 		).toBeVisible();
-		await expect(page.getByRole('region', { name: 'Avant de commencer' })).toHaveCount(0);
-		await expect(page.getByText(MEETING_PROMISE)).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Avant de commencer' })).toBeVisible();
+		await expect(page.locator('main').getByText(MEETING_PROMISE)).toHaveCount(0);
 		expect(await page.content()).toMatch(
 			noScript('Activez JavaScript dans votre navigateur pour suivre les étapes\\.')
 		);
 		await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
 			'content',
-			`La page recruteurs de ${DOMAIN}. ${DOMAIN} ne prend pas de demandes de rendez-vous en ligne pour le moment.`
+			`Sur la page recruteurs de ${DOMAIN}\u00a0: lire une note, choisir ou créer une offre, faire noter l'offre, puis envoyer votre proposition, en 8 minutes environ.`
 		);
 
 		// Every step type that can come first renders on the server, its loading states holding
-		// their place without words (docs/WORKFLOW_STEPS.md; unfolded once a meeting can be booked:
-		// hirePageRender.test.ts renders each so). Back in English: the French link saved the language
+		// their place without words (docs/WORKFLOW_STEPS.md). Back in English: the French link saved the language
 		const settings: Record<string, { title?: string; text?: string }> = {
 			note: { title: 'Before you book', text: 'Remote only.' }
 		};
@@ -2189,22 +2598,21 @@ test.describe('the hiring journey', () => {
 			expect({ type, status: response?.status() }).toEqual({ type, status: 200 });
 			const name = settings[type]?.title ?? stepManifest(type)?.label;
 			await expect(step(page, `Step 1: ${name}`)).toBeVisible();
-			await expect(step(page, 'Step 2: Book a meeting (locked)')).toBeVisible();
+			await expect(step(page, 'Step 2: Send your proposal (locked)')).toBeVisible();
 			await expect(page.getByText(/Loading|Checking/)).toHaveCount(0);
 		}
 
-		// The booking page: no meeting type, said on the first paint, without a placeholder
+		// The meeting alone: a proposal, said on the first paint, without a placeholder that stays
 		await setJourney('meeting');
 		await page.goto(`/${DOMAIN}/hire?lang=en`);
 		await expect(
-			page.getByText(`${DOMAIN} does not take meeting requests online right now.`)
+			page.getByText('Send your proposal: your name and a few words about the role.')
 		).toBeVisible();
-		await expect(page.getByText('Online booking is not available right now.')).toBeVisible();
 		await expect(page.getByText(/Loading/)).toHaveCount(0);
-		await expect(page.getByText(MEETING_PROMISE)).toHaveCount(0);
+		await expect(page.locator('main').getByText(MEETING_PROMISE)).toHaveCount(0);
 		await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 			'content',
-			`${DOMAIN}'s page for recruiters. They do not take meeting requests online right now.`
+			`On ${DOMAIN}'s page for recruiters: send your proposal, in about 2 minutes.`
 		);
 		await context.close();
 	});

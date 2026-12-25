@@ -341,6 +341,8 @@ test('the private pages are not listed', async ({ page }) => {
 		'/recruiter/reviews',
 		// The candidate's inbox of matching, and the private page of a job description
 		'/opportunities',
+		// The proposals recruiters sent a portfolio's owner
+		'/opportunities/received',
 		'/opportunities/65e2e00000000000000000aa'
 	]) {
 		const response = await page.goto(path);

@@ -26,8 +26,8 @@ export const workflowStepMessages = defineMessages({
 	job: {
 		label: { en: 'Select or create a job', fr: 'Choisir ou créer une offre' },
 		description: {
-			en: 'Recruiters pick one of their open job descriptions, or write a new one, before going further. You read the version they shared, linked in the meeting invitation.',
-			fr: "Les recruteurs choisissent l'une de leurs offres d'emploi ouvertes, ou en rédigent une nouvelle, avant d'aller plus loin. Vous lisez la version qu'ils ont partagée, dont le lien figure dans l'invitation au rendez-vous."
+			en: 'Recruiters pick one of their open job descriptions, or write a new one, before going further. You read the version they shared, linked in the meeting invitation or in their proposal.',
+			fr: "Les recruteurs choisissent l'une de leurs offres d'emploi ouvertes, ou en rédigent une nouvelle, avant d'aller plus loin. Vous lisez la version qu'ils ont partagée, dont le lien figure dans l'invitation au rendez-vous ou dans leur proposition."
 		}
 	},
 	jobMatch: {
@@ -50,9 +50,14 @@ export const workflowStepMessages = defineMessages({
 	},
 	meeting: {
 		label: { en: 'Book a meeting', fr: 'Réserver un rendez-vous' },
+		/** True whether the owner's calendar is open or not (then the proposal alone is left) */
+		summary: {
+			en: 'book a meeting or send you their proposal',
+			fr: 'réserver un rendez-vous ou vous envoyer leur proposition'
+		},
 		description: {
-			en: 'Recruiters book a slot in your calendar, with the appointment schedules of the Appointments tab.',
-			fr: "Les recruteurs réservent un créneau dans votre agenda, parmi les agendas de rendez-vous de l'onglet Rendez-vous."
+			en: 'Recruiters book a slot in your calendar, with the appointment schedules of the Appointments tab, or send you their proposal without one. While your calendar is not open, they can still send it.',
+			fr: "Les recruteurs réservent un créneau dans votre agenda, parmi les agendas de rendez-vous de l'onglet Rendez-vous, ou vous envoient leur proposition sans créneau. Tant que votre agenda n'est pas ouvert, ils peuvent toujours l'envoyer."
 		}
 	}
 });

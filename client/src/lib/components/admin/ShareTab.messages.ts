@@ -50,14 +50,22 @@ export const m = defineMessages({
 			en: 'It asks them to share the role on your page for recruiters, with its pay range, and says what comes next there.',
 			fr: 'Elle lui demande de présenter le poste sur votre page recruteurs, avec sa fourchette de rémunération, et dit ce qui suit sur cette page.'
 		},
-		/** The journey asks for no job */
+		/** The journey asks for no job, and leads to a meeting recruiters can book */
 		asksBack: {
 			en: 'It asks them to send you the job description, with its pay range. Your page for recruiters does not ask for the job: to have them share it there first, ask for it in your steps.',
 			fr: "Elle lui demande de vous envoyer l'offre d'emploi, avec sa fourchette de rémunération. Votre page recruteurs ne demande pas l'offre : pour qu'il l'y présente d'abord, demandez-la dans vos étapes."
 		},
 		/**
-		 * After asksThere, for the gate with a perfect job that has no criterion: the texts do not say
-		 * the job is scored
+		 * The same, where nobody can book on that page (the calendar is not open, or the steps lead to
+		 * no meeting): the reply gives the portfolio
+		 */
+		asksBackPortfolio: {
+			en: 'It asks them to send you the job description, with its pay range, and gives your portfolio. Your page for recruiters does not ask for the job: to have them share it there first, ask for it in your steps.',
+			fr: "Elle lui demande de vous envoyer l'offre d'emploi, avec sa fourchette de rémunération, et donne votre portfolio. Votre page recruteurs ne demande pas l'offre : pour qu'il l'y présente d'abord, demandez-la dans vos étapes."
+		},
+		/**
+		 * After what the reply asks, for the gate with a perfect job that has no criterion: the texts
+		 * do not say the job is scored
 		 */
 		nothingToScore: {
 			en: 'Your perfect job has no criterion yet: every job would score 100, so the texts do not say the job is scored. Say what you want first.',
@@ -81,17 +89,17 @@ export const m = defineMessages({
 			fr: "Elle lui demande de vous envoyer l'offre d'emploi, avec sa fourchette de rémunération, et donne votre portfolio."
 		},
 		/**
-		 * The steps lead to a meeting, but the calendar is not open: nobody can book, so the reply
-		 * does not send recruiters to the page for recruiters
+		 * asksThere, while the calendar is not open: nobody can book, so the reply speaks of sending a
+		 * proposal there, never of a meeting. Backed by: services/shareKit.ts (replyText)
 		 */
 		calendarClosed: {
-			en: 'Until your calendar is open, recruiters cannot book on your page for recruiters, so the reply asks for the job description, with its pay range, and gives your portfolio.',
-			fr: "Tant que votre agenda n'est pas ouvert, les recruteurs ne peuvent pas réserver sur votre page recruteurs : la réponse demande donc l'offre d'emploi, avec sa fourchette de rémunération, et donne votre portfolio."
+			en: 'It asks them to share the role on your page for recruiters, with its pay range, and says they can send you their proposal there. Your calendar is not open, so it promises no meeting: open it if you also want them to book a time.',
+			fr: "Elle lui demande de présenter le poste sur votre page recruteurs, avec sa fourchette de rémunération, et dit qu'il peut vous y envoyer sa proposition. Votre agenda n'est pas ouvert, elle ne promet donc aucun rendez-vous : ouvrez-le si vous voulez aussi qu'il réserve un créneau."
 		},
 		/** The same, on a site that takes no Google Calendar connection: nothing the owner can do */
 		bookingUnavailable: {
-			en: 'Online booking is not available on this site for now: the reply asks for the job description, with its pay range, and gives your portfolio.',
-			fr: "La réservation en ligne n'est pas disponible sur ce site pour le moment : la réponse demande l'offre d'emploi, avec sa fourchette de rémunération, et donne votre portfolio."
+			en: 'It asks them to share the role on your page for recruiters, with its pay range, and says they can send you their proposal there. Online booking is not available on this site for now, so it promises no meeting.',
+			fr: "Elle lui demande de présenter le poste sur votre page recruteurs, avec sa fourchette de rémunération, et dit qu'il peut vous y envoyer sa proposition. La réservation en ligne n'est pas disponible sur ce site pour le moment : elle ne promet donc aucun rendez-vous."
 		},
 		setSteps: { en: 'Set my steps', fr: 'Régler mes étapes' },
 		/** After calendarClosed: the admin's Appointments tab */
@@ -154,18 +162,10 @@ export const m = defineMessages({
 		},
 		/**
 		 * Why the text gives only the portfolio, as the reply's hint says it of the reply: the page for
-		 * recruiters is left out while recruiters cannot book there or get through it, or while
-		 * what the steps ask could not be read
+		 * recruiters is left out while recruiters cannot get through it, or while what the steps ask
+		 * could not be read
 		 */
 		portfolioOnly: {
-			calendarClosed: {
-				en: 'Until your calendar is open, this text gives only your portfolio: recruiters cannot book on your page for recruiters yet.',
-				fr: "Tant que votre agenda n'est pas ouvert, ce texte ne donne que votre portfolio : les recruteurs ne peuvent pas encore réserver sur votre page recruteurs."
-			},
-			bookingUnavailable: {
-				en: 'Online booking is not available on this site for now, so this text gives only your portfolio.',
-				fr: "La réservation en ligne n'est pas disponible sur ce site pour le moment : ce texte ne donne donc que votre portfolio."
-			},
 			blocked: {
 				en: 'Until you remove the step recruiters cannot get past, this text gives only your portfolio.',
 				fr: "Tant que vous n'avez pas retiré l'étape que les recruteurs ne peuvent pas franchir, ce texte ne donne que votre portfolio."

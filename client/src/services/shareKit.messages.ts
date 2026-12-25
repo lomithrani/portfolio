@@ -32,6 +32,20 @@ export const m = defineMessages({
 			en: 'You can then book a meeting with me there.',
 			fr: 'Vous pourrez ensuite y réserver un rendez-vous avec moi.'
 		},
+		/**
+		 * `scored`, while nobody can book (the calendar is not open): recruiters send a proposal there
+		 * once the job reaches the minimum. Backed by: server/services/workflowSteps/meeting.ts (the
+		 * step opens once the ones before it succeeded, and takes a proposal without a time)
+		 */
+		scoredThenSend: {
+			en: 'It is scored against my criteria and, if it fits, you can send me your proposal there.',
+			fr: "L'offre est notée selon mes critères et, si elle correspond, vous pouvez m'y envoyer votre proposition."
+		},
+		/** `thenBook`, while nobody can book */
+		thenSend: {
+			en: 'You can then send me your proposal there.',
+			fr: "Vous pourrez ensuite m'y envoyer votre proposition."
+		},
 		/** The journey asks for no job: the recruiter sends it with their answer */
 		sendIt: {
 			en: 'Before we talk, could you send me the job description, with its pay range?',
@@ -42,7 +56,10 @@ export const m = defineMessages({
 			en: 'You can then book a meeting with me on my page for recruiters:',
 			fr: 'Vous pourrez ensuite réserver un rendez-vous avec moi sur ma page recruteurs :'
 		},
-		/** After sendIt, for a journey that leads to no meeting: the portfolio's link follows */
+		/**
+		 * After sendIt, for a journey that leads to no meeting, or to one nobody can book: the
+		 * portfolio's link follows
+		 */
 		portfolio: {
 			en: 'My experiences and projects are in my portfolio:',
 			fr: 'Mes expériences et mes projets sont dans mon portfolio :'
@@ -101,7 +118,7 @@ export const m = defineMessages({
 			fr: (link: string) =>
 				`Recruteurs : pour me proposer un poste, commencez par ma page recruteurs. Elle demande d'abord l'offre et sa fourchette de rémunération : ${link}`
 		},
-		/** The journey asks for no job, and leads to a meeting */
+		/** The journey asks for no job, and leads to a meeting, or to a proposal while nobody can book */
 		start: {
 			en: (link: string) =>
 				`Recruiters: to propose a role, start on my page for recruiters: ${link}`,

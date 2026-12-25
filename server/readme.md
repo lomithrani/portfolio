@@ -101,6 +101,20 @@ with a message listing every problem.
 - `GET /appointments/available-slots` and `GET /appointments/available-dates`
   (public, each one a Google FreeBusy call) share a generous limit per IP
   address (`429` with `Retry-After`).
+- A recruiter can also finish a hiring journey without booking: `POST
+  /workflow/domains/:domainName/steps/:stepId` on the meeting step
+  (`{input: {name, message?, job?}}`, session and terms in force required;
+  `job`: the id of the job the form named, `null` for none, `409` when the
+  journey holds another one) sends the owner a proposal with the job shared
+  on the journey, kept in `roleproposals`: one per owner, recruiter and job (sent again, it replaces
+  the one before), 20 a UTC day per account (`429` with `Retry-After`),
+  deleted 12 months after it was last sent (TTL index), or before by the
+  owner or with either account (`ROLE_PROPOSAL_LIMITS` of
+  `common/models/roleProposal.ts`). The owner reads them with `GET /proposals`
+  (`{proposals, more}`, each with the address of the sender's account),
+  `GET /proposals/unseen` and `PUT /proposals/seen` (`{until}`: up to that
+  `sentAt`), and removes one with `DELETE /proposals/:id` (`{until}`: its
+  `sentAt` as listed, `409` when it was sent again since). No email is sent, and nothing typed is logged.
 - The session cookie only reaches the API when the web app and the API are
   on the same site (e.g. `example.com` and `api.example.com`); two
   `*.up.railway.app` hosts are different sites.

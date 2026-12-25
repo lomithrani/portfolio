@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
 	import { portfolioApi } from '#services';
 	import { errorStatus } from '#services/apiErrors.ts';
@@ -214,6 +215,8 @@
 		await Promise.all([loadCalendars(), loadSchedules(), loadBookings()]);
 	}
 
+	let connectButton: HTMLElement | undefined = $state();
+
 	async function connectCalendar() {
 		connecting = true;
 		connectionMessage = '';
@@ -239,6 +242,7 @@
 	}
 
 	async function disconnectCalendar() {
+		connectionMessage = '';
 		const { error } = await portfolioApi.appointments.disconnect.post({}, withCredentials);
 		if (error) {
 			connectionMessage = failureMessage(error, m.disconnectFailed);
@@ -249,6 +253,9 @@
 		revokedAt = null;
 		clearCalendarData();
 		onCalendarChanged?.();
+		// The button pressed went with the calendar
+		await tick();
+		if (document.activeElement === document.body) connectButton?.focus();
 	}
 
 	async function loadSchedules() {
@@ -373,6 +380,15 @@
 	<section class="card p-6 space-y-4">
 		<h2 class="h3">{m.googleCalendar}</h2>
 		<p class="opacity-75">{m.connectionIntro}</p>
+		<!-- Whatever the calendar's state: an owner who never connects one reads proposals too -->
+		<p class="opacity-75" data-calendar-optional>
+			<Rich text={m.calendarOptional}>
+				{#snippet proposals(text)}<a
+						class="link-text"
+						href={resolve('/(app)/opportunities/received')}>{text}</a
+					>{/snippet}
+			</Rich>
+		</p>
 
 		{#if connectionLoading}
 			<p class="text-sm opacity-50">{m.checkingConnection}</p>
@@ -424,9 +440,21 @@
 				class="btn preset-filled-primary-700-300"
 				disabled={connecting}
 				onclick={connectCalendar}
+				bind:this={connectButton}
 			>
 				{connecting ? m.connecting : revokedAt ? m.reconnect : m.connect}
 			</button>
+			{#if revokedAt}
+				<!-- The checklist asks for a calendar Google refused until it is let go -->
+				<button
+					type="button"
+					class="btn preset-tonal"
+					disabled={connecting}
+					onclick={disconnectCalendar}
+				>
+					{m.goWithout}
+				</button>
+			{/if}
 		{/if}
 		{#if connectionMessage}
 			<p class="text-sm text-error-500">{connectionMessage}</p>

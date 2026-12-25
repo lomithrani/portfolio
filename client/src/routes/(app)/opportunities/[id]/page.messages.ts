@@ -21,10 +21,14 @@ export const m = defineMessages({
 		en: (day: string) => `Shared with you <time>${day}</time>`,
 		fr: (day: string) => `Partagée avec vous le <time>${day}</time>`
 	},
-	/** After the description: who else can open the page (matching off) */
+	/**
+	 * After the description: who else can open the page (matching off): the owners on whose journey
+	 * it was picked, and those its recruiter sent a proposal about it. Backed by: proposedPick of
+	 * server/services/jobAccess.ts
+	 */
 	private: {
-		en: "This page is private: only this job description's recruiter and the portfolio owners on whose hiring journey it was picked can open it.",
-		fr: "Cette page est privée : seuls le recruteur de cette offre d'emploi et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie peuvent l'ouvrir."
+		en: "This page is private: only this job description's recruiter and the portfolio owners on whose hiring journey it was picked, or who received it with a proposal, can open it.",
+		fr: "Cette page est privée : seuls le recruteur de cette offre d'emploi et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, ou qui l'ont reçue avec une proposition, peuvent l'ouvrir."
 	},
 	/**
 	 * The same while matching is available (GET /me/notifications answered): the candidates it is
@@ -33,8 +37,8 @@ export const m = defineMessages({
 	 * server/services/jobAccess.ts. The privacy policy's sentence on this page says the same (2.14)
 	 */
 	privateWithMatching: {
-		en: "This page is private: only this job description's recruiter, the portfolio owners on whose hiring journey it was picked, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can open it.",
-		fr: "Cette page est privée : seuls le recruteur de cette offre d'emploi, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent l'ouvrir."
+		en: "This page is private: only this job description's recruiter, the portfolio owners on whose hiring journey it was picked or who received it with a proposal, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can open it.",
+		fr: "Cette page est privée : seuls le recruteur de cette offre d'emploi, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie ou qui l'ont reçue avec une proposition, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent l'ouvrir."
 	},
 
 	/** What the page says instead of the posting */
@@ -44,13 +48,13 @@ export const m = defineMessages({
 			fr: "Connectez-vous pour lire cette offre d'emploi"
 		},
 		text: {
-			en: 'A recruiter shared it in a hiring journey. It is private: only its recruiter and the portfolio owners on whose hiring journey it was picked can read it, signed in.',
-			fr: "Un recruteur l'a partagée dans un parcours de recrutement. Elle est privée : seuls son recruteur et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie peuvent la lire, une fois connectés."
+			en: 'A recruiter shared it in a hiring journey. It is private: only its recruiter and the portfolio owners on whose hiring journey it was picked, or who received it with a proposal, can read it, signed in.',
+			fr: "Un recruteur l'a partagée dans un parcours de recrutement. Elle est privée : seuls son recruteur et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, ou qui l'ont reçue avec une proposition, peuvent la lire, une fois connectés."
 		},
 		/** The same while matching is available (it may also have been proposed to the visitor) */
 		textWithMatching: {
-			en: 'It is private: only its recruiter, the portfolio owners on whose hiring journey it was picked, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can read it, signed in.',
-			fr: 'Elle est privée : seuls son recruteur, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent la lire, une fois connectés.'
+			en: 'It is private: only its recruiter, the portfolio owners on whose hiring journey it was picked or who received it with a proposal, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can read it, signed in.',
+			fr: "Elle est privée : seuls son recruteur, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie ou qui l'ont reçue avec une proposition, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent la lire, une fois connectés."
 		}
 	},
 	notShared: {
@@ -59,13 +63,13 @@ export const m = defineMessages({
 			fr: "Cette offre d'emploi n'est pas partagée avec vous"
 		},
 		text: {
-			en: 'Only its recruiter and the portfolio owners on whose hiring journey it was picked can read it. It may also have been deleted, or replaced since by another job description.',
-			fr: "Seuls son recruteur et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie peuvent la lire. Elle a aussi pu être supprimée, ou remplacée depuis par une autre offre d'emploi."
+			en: 'Only its recruiter and the portfolio owners on whose hiring journey it was picked, or who received it with a proposal, can read it. It may also have been deleted, or replaced since by another job description.',
+			fr: "Seuls son recruteur et les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, ou qui l'ont reçue avec une proposition, peuvent la lire. Elle a aussi pu être supprimée, ou remplacée depuis par une autre offre d'emploi."
 		},
 		/** The same while matching is available */
 		textWithMatching: {
-			en: 'Only its recruiter, the portfolio owners on whose hiring journey it was picked, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can read it. It may also have been deleted, replaced since by another job description, or no longer be proposed to you.',
-			fr: "Seuls son recruteur, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent la lire. Elle a aussi pu être supprimée, remplacée depuis par une autre offre d'emploi, ou ne plus vous être proposée."
+			en: 'Only its recruiter, the portfolio owners on whose hiring journey it was picked or who received it with a proposal, the candidates it is proposed to and those who have or had a mutual interest in it with its recruiter can read it. It may also have been deleted, replaced since by another job description, or no longer be proposed to you.',
+			fr: "Seuls son recruteur, les propriétaires de portfolio dans le parcours de recrutement desquels elle a été choisie ou qui l'ont reçue avec une proposition, les candidats à qui elle est proposée et ceux qui ont, ou ont eu, un intérêt réciproque avec son recruteur pour cette offre peuvent la lire. Elle a aussi pu être supprimée, remplacée depuis par une autre offre d'emploi, ou ne plus vous être proposée."
 		},
 		/** `email`: the signed-in account's, shown as <strong> */
 		signedInAs: {

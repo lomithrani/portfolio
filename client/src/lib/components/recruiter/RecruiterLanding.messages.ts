@@ -11,9 +11,10 @@ export const m = defineMessages({
 		en: 'See where a candidate used each skill, and for how long',
 		fr: 'Voyez où un candidat a utilisé chaque compétence, et pendant combien de temps'
 	},
+	/** Backed by, for its last sentence: the job step and the meeting step, as `features.match` */
 	lead: {
-		en: "On Portfolio, a skill is not a keyword: it comes with the projects it was used in, and for how long. When a candidate's page for recruiters asks for a job, share yours there, and book a meeting once you have been through their steps.",
-		fr: "Sur Portfolio, une compétence n'est pas un mot-clé : elle vient avec les projets où elle a servi, et leur durée. Lorsque la page recruteurs d'un candidat demande une offre, partagez-y la vôtre, et réservez un rendez-vous une fois ses étapes franchies."
+		en: "On Portfolio, a skill is not a keyword: it comes with the projects it was used in, and for how long. When a candidate's page for recruiters asks for a job, share yours there, then book a meeting or send your proposal once you have been through their steps.",
+		fr: "Sur Portfolio, une compétence n'est pas un mot-clé : elle vient avec les projets où elle a servi, et leur durée. Lorsque la page recruteurs d'un candidat demande une offre, partagez-y la vôtre, puis réservez un rendez-vous ou envoyez votre proposition une fois ses étapes franchies."
 	},
 	/**
 	 * Backed by: the Terms of use (#service: free for recruiters for now, told before any paid
@@ -82,15 +83,17 @@ export const m = defineMessages({
 		/**
 		 * Backed by: the job step and the job match step (server/services/workflowSteps/job.ts,
 		 * jobMatch.ts: the score and, with the candidate's showDetails, each criterion's outcome),
-		 * only on a journey that has them; the meeting opens once the steps before it succeeded
-		 * (openStepOfType of server/services/workflows.ts). What is checked is only what the
+		 * only on a journey that has them; the meeting step opens once the steps before it succeeded
+		 * (openStepOfType of server/services/workflows.ts): a time booked in the candidate's calendar,
+		 * when it offers one, or a proposal without a time (`submit` of
+		 * server/services/workflowSteps/meeting.ts). What is checked is only what the
 		 * candidate rated: never "no call about pay"
 		 */
 		match: {
 			title: { en: 'A match before the meeting', fr: 'Une correspondance avant le rendez-vous' },
 			text: {
-				en: "Share your job on a candidate's page for recruiters and, when their journey scores it, see how it does against their criteria. When it passes, book a meeting in their calendar: what they asked for was checked before the call.",
-				fr: "Partagez votre offre sur la page recruteurs d'un candidat et, lorsque son parcours la note, voyez son résultat selon ses critères. Si elle passe, réservez un rendez-vous dans son agenda : ce qu'il demande a été vérifié avant l'appel."
+				en: "Share your job on a candidate's page for recruiters and, when their journey scores it, see how it does against their criteria. When it passes, book a meeting or send your proposal: what they asked for has already been checked.",
+				fr: "Partagez votre offre sur la page recruteurs d'un candidat et, lorsque son parcours la note, voyez son résultat selon ses critères. Si elle passe, réservez un rendez-vous ou envoyez votre proposition : ce qu'il demande a déjà été vérifié."
 			}
 		},
 		/** Backed by: GET /appointments/booked (server/services/bookedMeetings.ts), UpcomingMeetings.svelte */

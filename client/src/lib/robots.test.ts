@@ -159,7 +159,9 @@ describe('pages search engines are asked not to list', () => {
 			'/(app)/recruiter/reviews',
 			// The candidate's inbox of matching
 			'/(app)/opportunities',
-			'/(app)/opportunities/[id]'
+			'/(app)/opportunities/[id]',
+			// What recruiters sent a portfolio's owner without booking a time
+			'/(app)/opportunities/received'
 		]) {
 			expect({ route, noindex: isNoindexRoute(route) }).toEqual({ route, noindex: true });
 		}

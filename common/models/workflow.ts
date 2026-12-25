@@ -50,6 +50,11 @@ export interface WorkflowStepManifest<Config extends object = Record<string, nev
 	label: string;
 	/** What the step asks of visitors, as the owner reads it when choosing the steps */
 	description: string;
+	/**
+	 * What recruiters do on the step, as the owner reads it in a sentence about them ("Recruiters can
+	 * … right away."), when the label does not say it all; the label, lowercased, when unset
+	 */
+	summary?: string;
 	/** How many steps of this type a journey can have; any number when unset */
 	max?: number;
 	/**

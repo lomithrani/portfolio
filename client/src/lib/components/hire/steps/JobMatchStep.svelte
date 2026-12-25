@@ -32,7 +32,7 @@ Not for the portfolio's owner: the page shows them the step's description instea
 	let passed = $derived(match !== undefined && passesJobMatch(match));
 	let minScore = $derived(match?.minScore ?? jobMatchMinScore(step.config));
 	let dealBreaker = $derived(match?.criteria?.some((entry) => entry.dealBreaker) ?? false);
-	// A copy of the job scored, as a new draft, back here once created (to be opened and picked)
+	// A copy of the job scored, which starts open, back here once created (to be picked)
 	let duplicateHref = $derived(
 		match
 			? `${duplicateJobHref(resolve('/(app)/recruiter/jobs/new'), match.job._id)}&${JOURNEY_PARAM}=${encodeURIComponent(domainName)}`

@@ -47,6 +47,13 @@ export const m = defineMessages({
       fr: (score: number) => `Correspondance avec le poste idéal : ${score}/100`
     }
   },
+  meeting: {
+    /** 422 on `consent`: sending a proposal without having accepted the terms of use in force */
+    termsRequired: {
+      en: 'Confirm your age and accept the terms of use to send your proposal.',
+      fr: "Confirmez votre âge et acceptez les conditions d'utilisation pour envoyer votre proposition."
+    }
+  },
   note: {
     confirmRead: {
       en: 'Confirm that you have read the note',
