@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
 	list: vi.fn(),
 	unseen: vi.fn(),
 	seen: vi.fn(),
+	emails: vi.fn(),
 	remove: vi.fn()
 }));
 
@@ -21,7 +22,8 @@ vi.mock('#services', () => ({
 			{
 				get: api.list,
 				unseen: { get: api.unseen },
-				seen: { put: api.seen }
+				seen: { put: api.seen },
+				emails: { put: api.emails }
 			}
 		)
 	}
@@ -36,6 +38,7 @@ import {
 	proposalsStore,
 	proposedJobNote,
 	proposedJobTitle,
+	readProposalEmails,
 	readProposals,
 	readUnseen,
 	refreshProposals,
@@ -43,6 +46,7 @@ import {
 	replyHref,
 	resetProposals,
 	seenUntil,
+	setProposalEmails,
 	startProposals,
 	unseenProposalsBadge,
 	unseenProposalsLabel,
@@ -71,6 +75,9 @@ const answer = {
 	seen: false
 };
 
+/** An API that says nothing of the emails (older than this page): none is sent */
+const noEmails = { available: false, on: true };
+
 const answered = (data: unknown) => ({ data, error: null, response: new Response('{}') });
 
 /** Eden's answer of a failure */
@@ -91,9 +98,14 @@ describe('readProposals', () => {
 		const careless = { ...answer, visitor: '65e2e0000000000000000001', expiresAt: 'x' };
 		expect(readProposals({ proposals: [careless], more: true })).toEqual({
 			proposals: [answer],
-			more: true
+			more: true,
+			emails: noEmails
 		});
-		expect(readProposals({ proposals: [] })).toEqual({ proposals: [], more: false });
+		expect(readProposals({ proposals: [] })).toEqual({
+			proposals: [],
+			more: false,
+			emails: noEmails
+		});
 	});
 
 	it('keeps a name, a message or a title that looks like a date as text', () => {
@@ -158,7 +170,12 @@ describe('readProposals', () => {
 describe('loadProposals and removeProposal', () => {
 	it('read the list, and say why it could not be read', async () => {
 		api.list.mockResolvedValue(answered({ proposals: [answer], more: false }));
-		expect(await loadProposals()).toEqual({ ok: true, proposals: [answer], more: false });
+		expect(await loadProposals()).toEqual({
+			ok: true,
+			proposals: [answer],
+			more: false,
+			emails: noEmails
+		});
 		api.list.mockResolvedValue(answered({ items: [] }));
 		expect(await loadProposals()).toEqual({ ok: false, failure: 'error' });
 		api.list.mockResolvedValue(failure(401));
@@ -182,6 +199,35 @@ describe('loadProposals and removeProposal', () => {
 		expect(await removeProposal(answer)).toEqual({ ok: false, failure: 'signed-out' });
 		api.remove.mockResolvedValue(failure(500));
 		expect(await removeProposal(answer)).toEqual({ ok: false, failure: 'error' });
+	});
+});
+
+describe('the emails about new proposals', () => {
+	it('are what the API says, and none when it says nothing readable', () => {
+		const emails = { available: true, on: false };
+		expect(readProposals({ proposals: [], more: false, emails })?.emails).toEqual(emails);
+		for (const unreadable of [undefined, null, 'on', [], { available: 'yes', on: true }]) {
+			expect(readProposalEmails(unreadable)).toEqual(noEmails);
+		}
+		// Sent, but not whether the owner wants them: no switch that could say the contrary
+		expect(readProposalEmails({ available: true })).toEqual(noEmails);
+	});
+
+	it('are turned on or off, or it says why not', async () => {
+		const emails = { available: true, on: false };
+		api.emails.mockResolvedValue(answered({ emails }));
+		expect(await setProposalEmails(false)).toEqual({ ok: true, emails });
+		expect(api.emails).toHaveBeenCalledWith({ on: false }, { fetch: { credentials: 'include' } });
+		// Not what was asked
+		expect(await setProposalEmails(true)).toEqual({ ok: false, failure: 'error' });
+		api.emails.mockResolvedValue(answered(null));
+		expect(await setProposalEmails(false)).toEqual({ ok: false, failure: 'error' });
+		api.emails.mockResolvedValue(failure(401));
+		expect(await setProposalEmails(false)).toEqual({ ok: false, failure: 'signed-out' });
+		api.emails.mockResolvedValue(failure(404));
+		expect(await setProposalEmails(false)).toEqual({ ok: false, failure: 'error' });
+		api.emails.mockRejectedValue(new TypeError('Failed to fetch'));
+		expect(await setProposalEmails(false)).toEqual({ ok: false, failure: 'network' });
 	});
 });
 

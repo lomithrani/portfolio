@@ -1,6 +1,6 @@
 import { Schema, model } from "mongoose";
 import type { InferSchemaType } from "mongoose";
-import { CONSENT_SOURCES, RECRUITER_PLANS, USER_MODES } from "portfolio-common";
+import { CONSENT_SOURCES, LOCALES, RECRUITER_PLANS, USER_MODES } from "portfolio-common";
 
 export const userSchema = new Schema({
   name: { type: String },
@@ -25,6 +25,11 @@ export const userSchema = new Schema({
   // client shows after login. Unset until the account first chooses one. It
   // never authorises anything: routes check what the account has
   activeMode: { type: String, enum: USER_MODES },
+  // The language of its last sign-in (or of the switch below): the one the site
+  // writes to it in (services/proposalEmails.ts), away from any request
+  locale: { type: String, enum: LOCALES },
+  // false once the owner turned off the emails about new proposals (PUT /proposals/emails)
+  proposalEmails: { type: Boolean },
   // The recruiter space, created the first time the account chooses it
   // (services/recruiters.ts). Its plan sets the job description PDF imports
   // it gets; jobImportsUsed counts them for the lifetime of the account, and

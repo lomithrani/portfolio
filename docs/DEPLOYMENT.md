@@ -181,6 +181,9 @@ local development.
 | `CLIENT_IP_HEADER`             | no       | Leave unset: on Railway it defaults to `X-Real-IP`. Set it only behind another proxy (see [Booking protection](#booking-protection)) |
 | `ANTHROPIC_API_KEY`            | for résumé import | Claude API key of a dedicated workspace with a spend limit; sealed. Enables résumé and job description imports (see [Résumé import](#résumé-import)), sorts feedback (see [Feedback](#feedback)) and, in the background, the skill catalogue (see [Skill catalogue](#skill-catalogue)) |
 | `GITHUB_ISSUES_TOKEN`          | for step suggestions and feedback | Fine-grained GitHub token with Issues write on one repository; sealed. Enables step suggestions and feedback (see [Step suggestions](#step-suggestions), [Feedback](#feedback)) |
+| `BREVO_API_KEY`                | for emails about proposals | API key of a Brevo account; sealed. With `EMAIL_FROM`, tells portfolio owners of new proposals (see [Emails about new proposals](#emails-about-new-proposals)) |
+| `EMAIL_FROM`                   | with `BREVO_API_KEY` | The address those emails are from, alone (`notifications@example.com`), on a domain authenticated in that Brevo account |
+| `EMAIL_DAILY_LIMIT`            | no       | Requests to Brevo per UTC day for the whole site; leave unset (`250`, under the free plan's 300 emails a day); `0` turns the emails off |
 | `COMMUTE_TIMES`                | for the commute criterion | `true` turns travel times on (see [Travel times](#travel-times)); addresses then go to the Géoplateforme |
 | `COMMUTE_TRANSIT`              | for public transport | `here` or `transitous`: the service asked for public transport times (see [Travel times](#travel-times)) |
 | `HERE_API_KEY`                 | with `COMMUTE_TRANSIT=here` | API key of an app of your HERE platform account; sealed. Billed per journey asked beyond the free monthly allowance |
@@ -268,8 +271,11 @@ Before going live, confirm what the texts state about the operations: log and tr
 to 30 days", `LOG_RETENTION` in `client/src/lib/components/legal/legalDocuments.ts`), what
 Cloudflare keeps of the page requests ("up to 31 days", `CLOUDFLARE_LOG_RETENTION` there: the
 retention of its traffic and security analytics on the Free, Pro and Business plans, 90 days on
-Enterprise; check the zone's plan and Cloudflare's data processing addendum), database backups, and the processors' transfer basis (Railway, Cloudflare, Anthropic, Google, GitHub, the
-monitoring provider: each on the [Data Privacy Framework
+Enterprise; check the zone's plan and Cloudflare's data processing addendum), what Brevo keeps of
+the emails, where they are on ("up to one month", `EMAIL_LOG_RETENTION` there: a setting of the Brevo
+account, see [Emails about new proposals](#emails-about-new-proposals)), database backups, and the
+processors' transfer basis (Railway, Cloudflare, Anthropic, Google, GitHub, Brevo's own processors
+(listed in the data processing agreement of its terms), the monitoring provider: each on the [Data Privacy Framework
 list](https://www.dataprivacyframework.gov/list), or with standard contractual clauses in its data
 processing terms; for Cloudflare, that the account is covered by its customer data processing
 addendum). When the Terms of use or the Privacy policy change materially, bump `LEGAL_VERSION` in
@@ -296,8 +302,12 @@ and shows them to the owner of that page with the email address of the sender's 
 may use them only to answer and to organise the hiring that follows, and that no answer is
 guaranteed (`#meetings` of the Terms); and, to portfolio owners, that their page takes proposals
 from the deploy, whether or not their calendar is open, that they read them, and remove them, under
-**Proposals received** in the account menu, and that no email tells them (see [Proposals sent
-without a booking](#proposals-sent-without-a-booking-one-off)). Read the addresses at that moment
+**Proposals received** in the account menu (see [Proposals sent
+without a booking](#proposals-sent-without-a-booking-one-off)). The notice of `2026-12-26` says, to
+portfolio owners, that the site can now email them when they receive a proposal, through Brevo
+(France), which gets their email address, the job's title and company and its score, never who sent
+it, and that they can turn these emails off on "Proposals received" (see [Emails about new
+proposals](#emails-about-new-proposals)). Read the addresses at that moment
 from production's database, for example `mongosh "$MONGO_URL" --quiet --eval 'db.users.find({}, {
 email: 1, _id: 0 }).forEach((u) => print(u.email))'`, send the notice with the addresses in Bcc, and
 keep no copy of the list. List this step in the release pull request's deployment notes. If no
@@ -501,8 +511,10 @@ name stops the deployment with `CLIENT_IP_HEADER must be an HTTP header name`.
 A recruiter can finish a page for recruiters without booking: they send the owner a proposal (the
 submit of the `meeting` step, `server/services/workflowSteps/meeting.ts`), kept in MongoDB
 (collection `roleproposals`, `server/models/database/roleProposal.ts`) and read by the owner at
-`/opportunities/received`. Nothing is emailed, so it cannot be used to send mail to anyone.
-Therefore:
+`/opportunities/received`. The email that can tell the owner of a new one (see [Emails about new
+proposals](#emails-about-new-proposals)) goes to the owner of the page alone. All it repeats of what
+the sender typed is the job's title and company, left out when they hold a link, an address or a
+phone number. Therefore:
 
 - **Only signed-in accounts** that accepted the terms in force send one, after the steps the owner
   put before it, and the owner is shown the address of that account, which Google verified: it cannot
@@ -519,6 +531,62 @@ Therefore:
 There is no way to block a sender: for a reported abuse, remove the proposals of the account
 (`db.roleproposals.deleteMany({ visitor: ObjectId("<account id>") })`) or close the account, as the
 Terms describe (`#moderation`).
+
+## Emails about new proposals
+
+When a recruiter sends a portfolio's owner a proposal, the API can tell the owner by email
+(`server/services/proposalEmails.ts`), sent with [Brevo](https://www.brevo.com)
+(`server/services/brevo.ts`). It is **off until `BREVO_API_KEY` and `EMAIL_FROM` are both set**: the
+"Proposals received" page then says that no email tells them, and the account menu's count is all
+there is. The startup line `Running at ...` says `"proposalEmails":"on (...)"` or why it is off.
+
+To turn it on, on each stage:
+
+1. Create a Brevo account (the free plan sends 300 emails a day). In its settings for senders and
+   domains, authenticate the domain the emails are from: Brevo shows the DNS records to add where the
+   domain's DNS is managed. Then add the sender itself, the address of `EMAIL_FROM`.
+2. In **Settings → Transactional emails → Retention rules**, keep the logs **one month** and turn the
+   previews off: Brevo keeps them without a limit otherwise, and the privacy policy says one month
+   (`EMAIL_LOG_RETENTION` in `client/src/lib/components/legal/legalDocuments.ts`: change both
+   together).
+3. In the account's **Security** settings, leave the blocking of unknown IP addresses **off**: Railway
+   has no fixed outgoing address, and Brevo would answer 401 to every request.
+4. Create an API key, and set `BREVO_API_KEY` (sealed) and `EMAIL_FROM` on the API service. A key with
+   quotes or spaces, an address that is not one alone, or a key without an address stops the
+   deployment with a message saying so.
+5. Send a proposal to a portfolio of yours from another account, on staging first, and look at the
+   source of the email received (the same proposal changed and sent again before you open the list is
+   not emailed about twice): plain text alone (no `text/html` part, no picture), its link to
+   `/opportunities/received` as it is, and `dkim=pass` and `spf=pass`. If the link was rewritten to
+   count clicks, turn click tracking off in Brevo: the privacy policy says that the site does not
+   track.
+
+The two stages count their emails apart: with one Brevo account for both, give staging a small
+`EMAIL_DAILY_LIMIT` (20).
+
+How it behaves:
+
+- **What it holds**: the title and company of the job, its score when the journey scores it, and the
+  link to the owner's list. Never who sent it, their address or their message. A title or company
+  with anything a mail app could turn into a link, an email address or a phone number is left out:
+  anyone signed in can send a proposal, and the email comes from your domain. It is in the language
+  the owner last signed in with, or used the switch in.
+- **The sender never waits for it**: the proposal is stored with what is left to do (`notice` in
+  `roleproposals`), and a job of the API sends it a few seconds later, so a restart loses nothing. What
+  Brevo did not take is tried again after 1, 5 and 30 minutes, then 2, 6 and 15 hours, then given up.
+- **One email per proposal until the owner looks at their list**: one its sender changes meanwhile is
+  not told twice, and one the owner reads first is not told at all. The proposals already waiting when
+  the emails are turned on are not emailed about, unless their sender changes them.
+- **Limits**: 10 proposals told a UTC day per owner, 2 of them at most about one sender
+  (`PROPOSAL_EMAILS_PER_OWNER`, `PROPOSAL_EMAILS_PER_SENDER`; the ones after are only counted in the
+  menu), and `EMAIL_DAILY_LIMIT` for the site (the ones after wait for the next day).
+- **The owner turns theirs off** on "Proposals received".
+
+In the logs: `Proposal emails sweep` (counts only), `Proposal email: not sent, tried again later`
+(warn) and `Proposal email: given up` (error), with Brevo's `status` and `code`. `401` is a wrong key,
+or the blocking of unknown IP addresses. Neither the key nor an address is ever logged. How many wait:
+`db.roleproposals.countDocuments({ notice: { $exists: true } })`. The job finds them with a partial
+index on `notice.dueAt`, created when the API starts.
 
 ## Résumé import
 
@@ -1518,7 +1586,7 @@ journey before the release is not sent to its owner until its recruiter sends it
    ```
 
    Expected: `{ owner, visitor, job }` unique, `{ owner, sentAt }`, `{ visitor }`, `{ job }` and
-   `{ expiresAt }`, next to `_id`.
+   `{ expiresAt }`, next to `_id` (and `{ notice.dueAt }` from the release that sends the emails).
 5. **After a rollback**, the API before the release neither shows the proposals nor deletes them with
    an account or a job description. Once the release is back, remove what those deletions left:
 

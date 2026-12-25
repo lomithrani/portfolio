@@ -23,6 +23,12 @@ process.env.SKILL_CLASSIFICATION_DAILY_LIMIT = '0';
 delete process.env.GITHUB_ISSUES_TOKEN;
 delete process.env.GITHUB_ISSUES_REPO;
 
+// Never send a real email from a test: set, not removed, so the API the Eden
+// suite spawns does not read server/.env's again. The tests of the emails set
+// a fake key and answer for api.brevo.com themselves
+process.env.BREVO_API_KEY = '';
+process.env.EMAIL_FROM = '';
+
 // Matching (Path 2) starts off, as in production: the tests that need it
 // turn env.matchingEnabled on and back off themselves
 delete process.env.MATCHING;

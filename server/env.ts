@@ -80,6 +80,16 @@ export interface ServerEnv {
   /** The repository those issues are filed in, as `owner/name` (its issue types Bug, Feature and Task type the feedback) */
   GITHUB_ISSUES_REPO: string;
   /**
+   * API key of the Brevo account that sends the site's emails, from EMAIL_FROM: the ones that tell a
+   * portfolio's owner about a new proposal (services/proposalEmails.ts), which are off without both.
+   * Secret: never logged, returned or traced
+   */
+  BREVO_API_KEY?: string;
+  /** The address those emails are from: one of a domain authenticated in that Brevo account */
+  EMAIL_FROM?: string;
+  /** Requests to Brevo per UTC day for the whole site, under what its plan sends a day (0 turns the emails off) */
+  EMAIL_DAILY_LIMIT: number;
+  /**
    * COMMUTE_TIMES=true: travel times are computed for the commute criterion
    * of the perfect job (services/commute.ts), with the public geocoding and
    * route services of the French Géoplateforme (IGN): car, on foot, and by
@@ -299,7 +309,9 @@ const DEFAULT_RESUME_IMPORT_MONTHLY_LIMIT = 3;
 const DEFAULT_RESUME_IMPORT_DAILY_LIMIT = 30;
 /** Where the steps owners suggest are filed, unless GITHUB_ISSUES_REPO says otherwise */
 const DEFAULT_GITHUB_ISSUES_REPO = 'lomithrani/portfolio';
-/** An email address, roughly: what MATCHING_REVIEWERS lists (compared with an account's email) */
+/** Under the 300 emails a day of Brevo's free plan */
+const DEFAULT_EMAIL_DAILY_LIMIT = 250;
+/** An email address, roughly: what MATCHING_REVIEWERS lists (compared with an account's email), and EMAIL_FROM */
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 // The name is not `.` or `..`: the URL it is put in would then name another path
 const GITHUB_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
@@ -508,6 +520,28 @@ export const parseEnv = (source: Record<string, string | undefined>): ServerEnv 
     );
   }
 
+  const BREVO_API_KEY = optional(source.BREVO_API_KEY);
+  if (BREVO_API_KEY && /[\s"']/.test(BREVO_API_KEY)) {
+    problems.push('BREVO_API_KEY must be the bare API key from Brevo (no quotes or spaces)');
+  }
+  const EMAIL_FROM = optional(source.EMAIL_FROM);
+  if (EMAIL_FROM && (!EMAIL.test(EMAIL_FROM) || /["'<>]/.test(EMAIL_FROM))) {
+    problems.push('EMAIL_FROM must be an email address alone, e.g. notifications@example.com');
+  }
+  if (BREVO_API_KEY && !EMAIL_FROM) {
+    problems.push('BREVO_API_KEY needs EMAIL_FROM: the address the emails are sent from');
+  }
+  if (EMAIL_FROM && !BREVO_API_KEY) {
+    warnings.push('EMAIL_FROM is set without BREVO_API_KEY: no email is sent');
+  }
+  const EMAIL_DAILY_LIMIT = parseLimit(
+    'EMAIL_DAILY_LIMIT',
+    source.EMAIL_DAILY_LIMIT,
+    DEFAULT_EMAIL_DAILY_LIMIT,
+    problems,
+    'emails'
+  );
+
   const OTEL_SDK_DISABLED = parseOtelBoolean('OTEL_SDK_DISABLED', source.OTEL_SDK_DISABLED, problems);
   const OTEL_TRACES_EXPORTER = parseOtelExporter('OTEL_TRACES_EXPORTER', source.OTEL_TRACES_EXPORTER, problems);
   const OTEL_METRICS_EXPORTER = parseOtelExporter('OTEL_METRICS_EXPORTER', source.OTEL_METRICS_EXPORTER, problems);
@@ -567,6 +601,9 @@ export const parseEnv = (source: Record<string, string | undefined>): ServerEnv 
     JOB_IMPORT_ATTEMPTS_PER_DAY,
     GITHUB_ISSUES_TOKEN,
     GITHUB_ISSUES_REPO,
+    BREVO_API_KEY,
+    EMAIL_FROM,
+    EMAIL_DAILY_LIMIT,
     commuteTimesEnabled: commuteTimes === 'true' && COMMUTE_DAILY_LIMIT > 0,
     COMMUTE_TRANSIT: commuteTransit === 'here' || commuteTransit === 'transitous' ? commuteTransit : undefined,
     HERE_API_KEY,

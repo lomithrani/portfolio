@@ -102,8 +102,12 @@ const signInAsOwner = async (page: Page) => {
  * The owner's proposals, answered in the browser as the API does: the list, how many are new, and
  * their being marked seen up to a date. Returns what the page asked
  */
-const stubProposals = async (page: Page, proposals: ProposalAnswer[]) => {
-	const inbox = { proposals: [...proposals], more: false };
+const stubProposals = async (
+	page: Page,
+	proposals: ProposalAnswer[],
+	emails = { available: false, on: true }
+) => {
+	const inbox = { proposals: [...proposals], more: false, emails };
 	const unseen = () => ({ json: { unseen: inbox.proposals.filter(({ seen }) => !seen).length } });
 	const lists = await stubApi(page, 'GET', '/proposals', () => ({ json: inbox }));
 	const counts = await stubApi(page, 'GET', '/proposals/unseen', unseen);
@@ -156,7 +160,10 @@ test('the account menu counts the new proposals and leads to them, marked seen a
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
 	// What the page is, how long it keeps them, and that no email announces one
 	await expect(page.getByText(/without booking a time/)).toBeVisible();
-	await expect(page.getByText(/kept for 12 months at most\. No email tells you/)).toBeVisible();
+	await expect(page.getByText(/kept for 12 months at most/)).toContainText(
+		'No email tells you when one arrives.'
+	);
+	await expect(page.locator('[data-proposal-emails]')).toHaveCount(0);
 
 	await expect(page.locator('[data-proposal] h2')).toHaveText([rita.name, paul.name, nina.name]);
 	const first = card(page, rita);
@@ -205,6 +212,52 @@ test('the account menu counts the new proposals and leads to them, marked seen a
 	await expect(first.locator('[data-proposal-new]')).toHaveCount(0);
 	await expect(page.locator('[data-unseen-dot]')).toHaveCount(0);
 	expect(marks).toHaveLength(2);
+});
+
+test('the emails about new ones are turned off and on, where the site sends them', async ({
+	page
+}) => {
+	await signInAsOwner(page);
+	const { inbox, lists } = await stubProposals(page, [rita], { available: true, on: true });
+	const changes = await stubApi(page, 'PUT', '/proposals/emails', (request, index) => {
+		if (index === 0) return { status: 500, text: 'Internal Server Error' };
+		inbox.emails = { available: true, on: request.postDataJSON().on };
+		return { json: { emails: inbox.emails } };
+	});
+	await gotoHydrated(page, LIST);
+
+	const box = page.locator('[data-proposal-emails]');
+	const choice = page.getByRole('checkbox', { name: /^Email me about new proposals/ });
+	await expect(choice).toBeChecked();
+	await expect(box).toContainText('Sent to e2e.shared@example.com.');
+	await expect(page.getByText('No email tells you')).toHaveCount(0);
+
+	// Not saved: it goes back, and says so
+	await choice.focus();
+	await page.keyboard.press('Space');
+	await expect(box.getByRole('alert')).toHaveText(
+		'Could not save your choice. Try again in a moment.'
+	);
+	await expect(choice).toBeChecked();
+	await expect(choice).toBeFocused();
+
+	await page.keyboard.press('Space');
+	await expect(toasts(page)).toContainText('You will no longer be emailed about new proposals');
+	await expect(choice).not.toBeChecked();
+	await expect(choice).toBeFocused();
+	await expect(box.getByRole('alert')).toHaveCount(0);
+	expect(changes.map((request) => request.postDataJSON())).toEqual([{ on: false }, { on: false }]);
+
+	// Read again, on this page and after a reload
+	await trigger(page).click();
+	await menuItem(page).click();
+	await expect.poll(() => lists.length).toBe(2);
+	await expect(choice).not.toBeChecked();
+	await gotoHydrated(page, LIST);
+	await expect(choice).not.toBeChecked();
+	await box.getByText('Email me about new proposals').click();
+	await expect(toasts(page)).toContainText('You will be emailed about new proposals');
+	await expect(choice).toBeChecked();
 });
 
 test('removing one is asked first, and the focus never leaves the list', async ({ page }) => {
@@ -373,17 +426,21 @@ test('the account menu always leads to the proposals, but on an API without them
 test('fits a phone, in French, whatever was typed', async ({ page }) => {
 	await signInAsOwner(page);
 	const long = 'Anticonstitutionnellement'.repeat(5);
-	await stubProposals(page, [
-		{
-			...rita,
-			name: `Marie-Christine ${long}`,
-			email: `${long}@${long}.example`.toLowerCase(),
-			message: `${long}\n${'https://www.entreprise.example/offres/'.repeat(6)}`,
-			job: { ...rita.job, title: `Ingénieur ${long}`, company: long, status: 'on_hold' }
-		},
-		paul,
-		nina
-	]);
+	await stubProposals(
+		page,
+		[
+			{
+				...rita,
+				name: `Marie-Christine ${long}`,
+				email: `${long}@${long}.example`.toLowerCase(),
+				message: `${long}\n${'https://www.entreprise.example/offres/'.repeat(6)}`,
+				job: { ...rita.job, title: `Ingénieur ${long}`, company: long, status: 'on_hold' }
+			},
+			paul,
+			nina
+		],
+		{ available: true, on: true }
+	);
 	await gotoHydrated(page, `${LIST}?lang=fr`);
 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Propositions');
@@ -393,6 +450,9 @@ test('fits a phone, in French, whatever was typed', async ({ page }) => {
 		"Son offre d'emploi a été supprimée depuis."
 	);
 	await expect(page.getByRole('link', { name: /^Répondre par e-mail/ })).toHaveCount(3);
+	await expect(page.locator('[data-proposal-emails]')).toContainText(
+		'Recevoir un e-mail pour les nouvelles propositions'
+	);
 	for (const width of [390, 320]) {
 		await page.setViewportSize({ width, height: 844 });
 		expect(await sidewaysScroll(page), `at ${width} px`).toBe(0);

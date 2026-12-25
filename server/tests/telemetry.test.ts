@@ -2,7 +2,7 @@
 // the real Elysia OpenTelemetry plugin and the app's routes; spans land in an
 // in-memory exporter behind the span processors production uses (redaction,
 // then the batch queue, whose exporter is the redacting wrapper).
-import { describe, it, expect, beforeAll, afterAll, afterEach, mock, spyOn } from 'bun:test';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, mock, spyOn } from 'bun:test';
 import { Elysia } from 'elysia';
 import { opentelemetry } from '@elysiajs/opentelemetry';
 import { context, trace } from '@opentelemetry/api';
@@ -38,6 +38,11 @@ afterAll(async () => {
   // Back to the no-op API for the other test files
   trace.disable();
   context.disable();
+});
+
+beforeEach(() => {
+  // No database here: a sign-in records the language to write to the account in
+  spyOn(User, 'updateOne').mockResolvedValue({} as never);
 });
 
 afterEach(() => {

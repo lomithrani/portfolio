@@ -7,7 +7,7 @@ import { env } from '../env';
 import { touchDiscovery } from '../services/discovery';
 import { google } from '../services/google';
 import { assertValidConsent, recordConsent } from '../services/legal';
-import { accountDto, findAccount, findOrCreateGoogleUser, setActiveMode } from '../services/users';
+import { accountDto, findAccount, findOrCreateGoogleUser, rememberLocale, setActiveMode } from '../services/users';
 
 const SESSION_DAYS = 7;
 
@@ -72,6 +72,8 @@ export const googleAuth = new Elysia()
       // A sign-in keeps a candidate proposed to recruiters (Path 2, while
       // MATCHING is on): discovery pauses after months without one
       await touchDiscovery(user.id);
+      // The language to write to the account in, away from any request
+      await rememberLocale(user.id);
 
       const date = new Date();
       date.setDate(date.getDate() + SESSION_DAYS);

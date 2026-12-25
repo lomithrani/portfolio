@@ -219,7 +219,7 @@ describe('sending a proposal without booking a time (the meeting step)', () => {
     const { owner, recruiter, jobId } = await sharedJob();
     expect(await stepOf(owner, recruiter)).toMatchObject({ status: 'pending' });
     // Shared, not sent: nothing reached the owner yet
-    expect(await received(owner)).toEqual({ proposals: [], more: false });
+    expect(await received(owner)).toEqual({ proposals: [], more: false, emails: { available: false, on: true } });
 
     const sent = await submit(owner, 'meeting', { name: 'Jane Recruiter', message: 'We are a **small** team.' }, recruiter);
     expect(sent.status).toBe(200);
@@ -239,7 +239,8 @@ describe('sending a proposal without booking a time (the meeting step)', () => {
           seen: false
         }
       ],
-      more: false
+      more: false,
+      emails: { available: false, on: true }
     });
     // Nothing of the recruiter's account but the address to answer to
     expect(JSON.stringify(await received(owner))).not.toContain(recruiter.id);
@@ -618,6 +619,7 @@ describe("the owner's list (GET /proposals and the routes beside it)", () => {
       ['GET', '/proposals'],
       ['GET', '/proposals/unseen'],
       ['PUT', '/proposals/seen', { until: new Date().toISOString() }],
+      ['PUT', '/proposals/emails', { on: false }],
       ['DELETE', `/proposals/${id}`, { until: new Date().toISOString() }]
     ] as const) {
       expect([path, (await call(method, path, { body })).status]).toEqual([path, 401]);
@@ -627,7 +629,7 @@ describe("the owner's list (GET /proposals and the routes beside it)", () => {
     const [proposal] = (await received(owner)).proposals;
     // Whoever sent it, or any other account: nothing, and nothing to remove
     for (const user of [recruiter, await createUser('someone', { domain: true })]) {
-      expect(await received(user)).toEqual({ proposals: [], more: false });
+      expect(await received(user)).toEqual({ proposals: [], more: false, emails: { available: false, on: true } });
       expect(await unseen(user)).toBe(0);
       const refused = await remove(user, proposal._id);
       expect([refused.status, refused.text]).toEqual([404, 'This proposal no longer exists']);
@@ -639,7 +641,7 @@ describe("the owner's list (GET /proposals and the routes beside it)", () => {
     expect((await call('PUT', '/proposals/seen', { body: { until: 'soon' }, cookie: owner.cookie })).status).toBe(422);
 
     expect((await remove(owner, proposal._id, proposal.sentAt)).json()).toEqual({ id: proposal._id });
-    expect(await received(owner)).toEqual({ proposals: [], more: false });
+    expect(await received(owner)).toEqual({ proposals: [], more: false, emails: { available: false, on: true } });
     // The recruiter is not told: their step stays done
     expect((await stepOf(owner, recruiter)).status).toBe('succeeded');
   });

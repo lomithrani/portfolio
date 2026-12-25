@@ -472,10 +472,13 @@ export const m = defineMessages({
 			en: 'Sent on <time></time>: <owner></owner> reads it on Portfolio, and can answer at <email></email>.',
 			fr: 'Envoyée le <time></time> : <owner></owner> la lit sur Portfolio, et peut répondre à <email></email>.'
 		},
-		/** Backed by: server/services/roleProposals.ts (the API sends no email) */
-		noEmail: {
-			en: 'Portfolio sends no email about it: if you are already in touch, let them know it is there.',
-			fr: "Portfolio n'envoie aucun e-mail à ce sujet : si vous êtes déjà en contact, prévenez que votre proposition s'y trouve."
+		/**
+		 * Whether the owner gets an email about it depends on the site and on them
+		 * (server/services/proposalEmails.ts): neither promised nor told to the sender
+		 */
+		letThemKnow: {
+			en: 'If you are already in touch, let them know it is there.',
+			fr: "Si vous êtes déjà en contact, prévenez que votre proposition s'y trouve."
 		},
 		/** The same proposal, changed: it takes the place of the one sent (sendRoleProposal) */
 		change: { en: 'Change it and send it again', fr: "La modifier et l'envoyer de nouveau" },

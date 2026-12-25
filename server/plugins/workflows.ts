@@ -9,6 +9,7 @@ import {
 } from '../models/elysia';
 import { sessionUserId } from '../services/session';
 import { stepSuggestionsEnabled, suggestStep } from '../services/stepSuggestions';
+import { webOrigin } from '../services/webOrigin';
 import { journeyFor, ownerJourney, portfolioOwner, saveJourneySteps, submitStep } from '../services/workflows';
 import type { JourneyDto, OwnerJourney } from '../services/workflows';
 
@@ -51,8 +52,8 @@ const workflowOwner = new Elysia()
   })
   .post(
     '/workflow/domains/:domainName/steps/:stepId',
-    async ({ userId, params: { domainName, stepId }, body: { input } }): Promise<JourneyDto> =>
-      submitStep(domainName, userId, stepId, input),
+    async ({ userId, params: { domainName, stepId }, body: { input }, request }): Promise<JourneyDto> =>
+      submitStep(domainName, userId, stepId, input, webOrigin(request)),
     {
       params: workflowStepParams,
       // A JSON body, whatever the step takes: the request is never a "simple" cross-origin one

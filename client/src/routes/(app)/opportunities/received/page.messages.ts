@@ -1,8 +1,9 @@
 import { defineMessages } from 'portfolio-common';
 
 // "Proposals received": what recruiters sent a portfolio's owner from its page for recruiters
-// without booking a time. No email is ever sent about one, and no text here promises one, nor that
-// a sender is told anything. A proposal is feminine in French
+// without booking a time. Whether an email tells the owner of a new one depends on the site and on
+// the owner (components/proposals/ProposalEmails.svelte); no text here says that a sender is told
+// anything. A proposal is feminine in French
 export const m = defineMessages({
 	/** The browser tab's title */
 	pageTitle: { en: 'Proposals received | Portfolio', fr: 'Propositions reçues | Portfolio' },
@@ -20,9 +21,14 @@ export const m = defineMessages({
 	 */
 	kept: {
 		en: (months: number) =>
-			`Each one is kept for ${months} months at most. No email tells you when one arrives: your account menu shows how many are new.`,
+			`Each one is kept for ${months} months at most. Your account menu shows how many are new.`,
 		fr: (months: number) =>
-			`Chacune est conservée ${months} mois au maximum. Aucun e-mail ne vous prévient de leur arrivée : le menu de votre compte indique combien sont nouvelles.`
+			`Chacune est conservée ${months} mois au maximum. Le menu de votre compte indique combien sont nouvelles.`
+	},
+	/** On a site that sends no email. Backed by: proposalEmailsEnabled of server/services/proposalEmails.ts */
+	noEmail: {
+		en: 'No email tells you when one arrives.',
+		fr: 'Aucun e-mail ne vous prévient de leur arrivée.'
 	},
 	loading: {
 		en: 'Loading the proposals you received…',

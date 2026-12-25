@@ -129,6 +129,16 @@ export const CLOUDFLARE_LOG_RETENTION: Record<LegalLanguage, string> = {
 	fr: "jusqu'à 31 jours"
 };
 
+/**
+ * How long Brevo keeps its record of the emails it sent for the site (whom to, their subject, what
+ * became of them). Without a limit unless the operator sets one in the Brevo account, which this is
+ * (docs/DEPLOYMENT.md, "Emails about new proposals")
+ */
+export const EMAIL_LOG_RETENTION: Record<LegalLanguage, string> = {
+	en: 'up to one month',
+	fr: "jusqu'à un mois"
+};
+
 /** The publisher (and data controller) as the web service's LEGAL_* variables describe them */
 export interface LegalPublisher {
 	/** Whether the name and the contact email are set: without them the notice is incomplete */

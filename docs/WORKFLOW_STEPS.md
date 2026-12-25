@@ -229,7 +229,7 @@ matching](#a-job-that-comes-from-matching)); a step that has nothing to do with 
 | --- | --- | --- |
 | `evaluate(ctx)` | yes | Returns `{ status, view? }`: where the visitor stands, from what the step stored and from what it reads now. |
 | `visitorConfig(config)` | no | Returns the settings visitors may read. Without it, visitors get none of the step's settings. |
-| `submit(ctx & { input })` | no | Checks `input` and returns the `data` to store, which replaces the previous one. Without it, a submit on the step is refused with 409. |
+| `submit(ctx & { input, webOrigin? })` | no | Checks `input` (`webOrigin`: the web app it came from, when it is an allowed one) and returns the `data` to store, which replaces the previous one. Without it, a submit on the step is refused with 409. |
 | `describe(ctx & { webOrigin? })` | no | Returns lines for the meeting invitation about what the visitor did on this step. |
 
 The whole note step:
@@ -604,7 +604,9 @@ one per owner, recruiter and job, a new one in place of the one before, and new 
 the same content sent again changes nothing, unless a newer version was shared since. A newer version of that job the recruiter shares on the
 journey takes the place of the one it kept (`updateProposedVersion`, from the job step's `submit`):
 nothing is new to the owner, who still reads it once the journey holds another job. `ROLE_PROPOSAL_LIMITS.perDay` (20) a UTC day per
-account, 429 beyond. No email is sent. The owner reads it with the sender's account address, removes
+account, 429 beyond. On a site that sends them, an email tells the owner a little later
+(`server/services/proposalEmails.ts`; "Emails about new proposals" in `docs/DEPLOYMENT.md`): the
+visitor is never told whether. The owner reads it with the sender's account address, removes
 it, or lets it expire `retentionMonths` (12) after it was last sent (`GET /proposals`,
 `GET /proposals/unseen`, `PUT /proposals/seen`, `DELETE /proposals/:id`, 409 for one sent again
 since the owner read it: `server/plugins/roleProposals.ts`).

@@ -447,7 +447,8 @@ export async function submitStep(
   domainName: string,
   visitorId: string,
   stepId: string,
-  input: unknown
+  input: unknown,
+  webOrigin?: string
 ): Promise<JourneyDto> {
   const ownerId = await portfolioOwner(domainName);
   if (ownerId === visitorId) throw new ForbiddenError(OWN_JOURNEY);
@@ -462,7 +463,7 @@ export async function submitStep(
   const context = stepContext(journey, visitor, step);
   // With what the steps before just told the visitor (the job's score), never computed twice
   const earlier = context.earlier.map((entry, position) => ({ ...entry, view: before[position]?.view }));
-  const data = await submit({ ...context, earlier, input });
+  const data = await submit({ ...context, earlier, input, webOrigin });
   // Unique (owner, visitor): MongoDB retries the upsert itself when two first submits race
   await WorkflowInstance.updateOne(
     { owner: ownerId, visitor },

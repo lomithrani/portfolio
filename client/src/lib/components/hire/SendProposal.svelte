@@ -210,7 +210,7 @@ Not for the portfolio's owner, who reads what recruiters do here.
 				{#snippet time()}<time datetime={isoDate(sent)}>{formatDay(sent)}</time>{/snippet}
 			</Rich>
 		</p>
-		<p>{m.noEmail}</p>
+		<p>{m.letThemKnow}</p>
 		<button
 			type="button"
 			class="btn preset-tonal min-h-11 max-w-full whitespace-normal"

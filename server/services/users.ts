@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { USER_MODES } from 'portfolio-common';
+import { USER_MODES, getLocale } from 'portfolio-common';
 import type { UserMode } from 'portfolio-common';
 import { Domain, User } from '../models/database';
 import { ConflictError, CouldntVerifyJwtError } from '../errors';
@@ -7,6 +7,7 @@ import { UNKNOWN_USER } from '../protocol';
 import { restoreAccountQuotas } from './accountQuotas';
 import type { GoogleIdentity } from './google';
 import { latestTermsVersion, requireCurrentTerms } from './legal';
+import { logger } from './logger';
 import { isDuplicateKeyError } from './mongoErrors';
 import { enableRecruiterSpace } from './recruiters';
 import { m } from './google.messages';
@@ -107,6 +108,22 @@ export const setActiveMode = async (userId: string, mode: UserMode, consent?: un
   );
   if (!user) throw unknownUser();
   return user;
+};
+
+/**
+ * Keeps the language of the request as the one the site writes to the account
+ * in (services/proposalEmails.ts). Never throws: a sign-in never fails on it
+ */
+export const rememberLocale = async (userId: string): Promise<void> => {
+  const locale = getLocale();
+  try {
+    await User.updateOne({ _id: userId, locale: { $ne: locale } }, { $set: { locale } });
+  } catch (error) {
+    logger.warn('The language of an account could not be recorded', {
+      userId,
+      error: error instanceof Error ? error.name : 'unknown'
+    });
+  }
 };
 
 /**

@@ -1,3 +1,4 @@
+import { EMAIL_LOG_RETENTION } from '#components/legal/legalDocuments.ts';
 import { defineMessages } from 'portfolio-common';
 
 export const m = defineMessages({
@@ -38,12 +39,12 @@ export const m = defineMessages({
 	},
 	/**
 	 * What deleting the account cannot take back (privacy policy, #retention): what went to Google
-	 * and GitHub, and the skill names of the shared catalogue (the Skill collection, linked to no
+	 * and GitHub, Brevo's record of the emails about proposals, and the skill names of the shared catalogue (the Skill collection, linked to no
 	 * account: server/services/accountDeletion.ts leaves it)
 	 */
 	whatStays: {
-		en: "Meetings already added to Google calendars stay there, and the step suggestions and feedback already published on GitHub stay (they do not name you; write to us to have one removed). The names of the skills you typed stay in the site's shared catalogue, linked to no one.",
-		fr: "Les rendez-vous déjà ajoutés à des agendas Google y restent, et les suggestions d'étape et les avis déjà publiés sur GitHub restent (ils ne vous nomment pas ; écrivez-nous pour en faire retirer un). Les noms des compétences que vous avez saisies restent dans le catalogue partagé du site, sans lien avec personne."
+		en: `Meetings already added to Google calendars stay there, and the step suggestions and feedback already published on GitHub stay (they do not name you; write to us to have one removed). The names of the skills you typed stay in the site's shared catalogue, linked to no one. If the site emailed you about a proposal, the service that sent it keeps a record of it, with your address, for ${EMAIL_LOG_RETENTION.en}.`,
+		fr: `Les rendez-vous déjà ajoutés à des agendas Google y restent, et les suggestions d'étape et les avis déjà publiés sur GitHub restent (ils ne vous nomment pas ; écrivez-nous pour en faire retirer un). Les noms des compétences que vous avez saisies restent dans le catalogue partagé du site, sans lien avec personne. Si le site vous a prévenu d'une proposition par e-mail, le service qui l'a envoyé en garde une trace, avec votre adresse, ${EMAIL_LOG_RETENTION.fr}.`
 	},
 	/** The field's label; `word` is what the person types (DELETE_CONFIRMATION_WORD) */
 	typeToConfirm: {

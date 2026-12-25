@@ -49,6 +49,8 @@ export const LINKS = {
 	 * pages")
 	 */
 	cloudflarePrivacy: 'https://www.cloudflare.com/privacypolicy/',
+	/** Sends the emails about new proposals, where the site is set to (server/services/brevo.ts) */
+	brevoPrivacy: 'https://www.brevo.com/legal/privacypolicy/',
 	githubPrivacy:
 		'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement',
 	/** The French state's map services (geocoding, routes), used for travel times */

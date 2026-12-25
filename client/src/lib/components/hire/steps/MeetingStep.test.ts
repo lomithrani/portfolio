@@ -133,7 +133,7 @@ describe('MeetingStep', () => {
 		}
 	});
 
-	it('says what was sent, that no email tells it, and how to change it', () => {
+	it('says what was sent, to let its owner know, and how to change it', () => {
 		signIn(LEGAL_VERSION);
 		const sent = meeting({ sentAt: '2026-12-24T10:00:00.000Z' });
 		const text = readable(html({ steps: [job, sent] }, { bookable: false }));
@@ -142,7 +142,9 @@ describe('MeetingStep', () => {
 		expect(text).toContain(
 			'Sent on 24 Dec 2026: Louis reads it on Portfolio, and can answer at rita@example.com.'
 		);
-		expect(text).toContain('Portfolio sends no email about it');
+		// Whether an email tells its owner is not the sender's to know
+		expect(text).toContain('If you are already in touch, let them know it is there.');
+		expect(text).not.toMatch(/email(?!\.)/i);
 		expect(text).toContain('Change it and send it again');
 		expect(text).not.toContain('Book a time too');
 		expect(readable(html({ steps: [job, sent] }, { bookable: true }))).toContain('Book a time too');
