@@ -36,6 +36,7 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	import PublisherDetails from '../PublisherDetails.svelte';
 	import {
 		CLOUDFLARE_LOG_RETENTION,
+		EMAIL_LOG_RETENTION,
 		LOG_RETENTION,
 		SITE_NAME,
 		legalLastUpdated,
@@ -55,6 +56,7 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	const lang = 'fr';
 	const logRetention = LOG_RETENTION.fr;
 	const cloudflareLogRetention = CLOUDFLARE_LOG_RETENTION.fr;
+	const emailLogRetention = EMAIL_LOG_RETENTION.fr;
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the links left are external sites, mailto: and in-page anchors (facts.ts); the site's pages go through resolve() (LegalDocLink) -->
@@ -74,6 +76,11 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 			Si vous envoyez une proposition depuis une page recruteurs, nous conservons votre nom, votre
 			message et l'offre envoyée avec eux, pendant {ROLE_PROPOSAL_LIMITS.retentionMonths} mois au plus.
 			Le propriétaire de cette page les lit, avec l'adresse e-mail de votre compte.
+		</li>
+		<li>
+			Si vous avez un portfolio, et lorsque ce site l'active, nous vous prévenons par e-mail quand
+			un recruteur vous envoie une proposition, par l'intermédiaire de Brevo (France). Vous pouvez
+			désactiver ces e-mails.
 		</li>
 		<li>
 			Si vous importez un CV, le PDF est envoyé à Anthropic (États-Unis) pour rédiger vos
@@ -122,8 +129,10 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	Nous enregistrons aussi l'espace que vous utilisez (candidat ou recruteur), les réglages de votre
 	espace recruteur si vous en ouvrez un (son offre et le nombre d'imports d'offres d'emploi
 	utilisés), et une trace de chaque acceptation des conditions d'utilisation : la version, la date,
-	la clé de la confirmation d'âge cochée et l'endroit où vous l'avez cochée. Nous ne demandons ni ne
-	conservons votre date de naissance.
+	la clé de la confirmation d'âge cochée et l'endroit où vous l'avez cochée. Nous gardons aussi la
+	langue de votre dernière connexion, ou de votre dernier choix sur les e-mails, pour vous écrire
+	dans cette langue, et le fait que vous ayez désactivé ou non les e-mails sur les nouvelles
+	propositions. Nous ne demandons ni ne conservons votre date de naissance.
 </p>
 
 <h4 id="data-portfolio">Votre portfolio (public)</h4>
@@ -270,11 +279,18 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	Il la voit avec
 	<strong>l'adresse e-mail de votre compte</strong>, celle que Google a vérifiée : vous ne la
 	saisissez pas, elle vous est montrée avant l'envoi, et elle est lue dans votre compte lorsque le
-	propriétaire ouvre sa liste, sans être recopiée dans la proposition. Le site n'envoie aucun e-mail
-	au sujet d'une proposition : un propriétaire qui répond vous écrit depuis sa propre messagerie, en
-	dehors de ce site. Une proposition envoyée de nouveau au même propriétaire au sujet de la même
-	offre remplace la précédente. Voir les
+	propriétaire ouvre sa liste, sans être recopiée dans la proposition. Un propriétaire qui répond
+	vous écrit depuis sa propre messagerie, en dehors de ce site. Une proposition envoyée de nouveau
+	au même propriétaire au sujet de la même offre remplace la précédente. Voir les
 	<a class="link-text" href="#retention">durées de conservation</a>.
+</p>
+<p>
+	Lorsque ce site l'active, <strong>un e-mail prévient le propriétaire du portfolio</strong> qu'une proposition
+	est arrivée. Il est envoyé à l'adresse de son compte, par notre sous-traitant Brevo, en texte brut et
+	sans image. Il indique l'intitulé et l'entreprise de l'offre et sa note, s'il y en a une, ainsi que
+	l'adresse de la page où le propriétaire lit la proposition. Il ne dit jamais qui l'a envoyée : ni le
+	nom, ni l'adresse e-mail, ni le message de cette personne n'y figurent ni ne sont transmis à Brevo.
+	Le propriétaire peut désactiver ces e-mails sur la page qui liste les propositions reçues.
 </p>
 
 <h4 id="data-perfect-job">Votre poste idéal (privé)</h4>
@@ -418,6 +434,13 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 				<td>Contrat, ou mesures précontractuelles prises à votre demande, art. 6(1)(b)</td>
 			</tr>
 			<tr>
+				<td>
+					Prévenir par e-mail les propriétaires de portfolio des propositions qu'ils reçoivent,
+					jusqu'à ce qu'ils désactivent ces e-mails
+				</td>
+				<td>Contrat, art. 6(1)(b)</td>
+			</tr>
+			<tr>
 				<td>Connecter l'agenda Google d'un propriétaire de portfolio</td>
 				<td>Contrat, art. 6(1)(b)</td>
 			</tr>
@@ -541,6 +564,13 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 				> d'Anthropic, Anthropic n'entraîne pas ses modèles sur les contenus envoyés par son API ;
 			</li>
 			<li>
+				Brevo (France), lorsque ce site l'active : envoi aux propriétaires de portfolio de l'e-mail
+				qui annonce une nouvelle proposition. Il reçoit l'adresse e-mail du propriétaire et cet
+				e-mail (<a class="link-text" href={LINKS.brevoPrivacy} rel="noopener noreferrer"
+					>politique de confidentialité</a
+				>) ;
+			</li>
+			<li>
 				notre prestataire de supervision : traces des requêtes et journaux du serveur, lorsque la
 				supervision est activée.
 			</li>
@@ -590,8 +620,9 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 <h3 id="transfers">Transferts hors de l'Union européenne</h3>
 <p>
 	Notre hébergeur, Cloudflare, Anthropic, Google, GitHub et notre prestataire de supervision peuvent
-	traiter des données aux <strong>États-Unis</strong> ; la base de données y est hébergée. Ces
-	transferts reposent sur le
+	traiter des données aux <strong>États-Unis</strong> ; la base de données y est hébergée. Brevo est
+	en France, et certains de ses propres sous-traitants peuvent aussi traiter des données hors de
+	l'Union européenne. Ces transferts reposent sur le
 	<a class="link-text" href={LINKS.dpf} rel="noopener noreferrer"
 		>cadre de protection des données UE-États-Unis</a
 	>
@@ -613,7 +644,10 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 		</thead>
 		<tbody>
 			<tr>
-				<td>Compte (identifiant Google, e-mail, espaces, acceptations des conditions)</td>
+				<td>
+					Compte (identifiant Google, e-mail, langue, espaces, acceptations des conditions, choix
+					sur les e-mails)
+				</td>
 				<td>Jusqu'à la suppression de votre compte</td>
 			</tr>
 			<tr>
@@ -662,6 +696,13 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 					Lorsque le recruteur supprime l'offre, sa version et sa note sont supprimées aussi ; le nom
 					et le message restent
 				</td>
+			</tr>
+			<tr>
+				<td>
+					Historique, chez Brevo, des e-mails sur les nouvelles propositions (votre adresse, leur
+					objet, leur bonne réception)
+				</td>
+				<td>{emailLogRetention}</td>
 			</tr>
 			<tr>
 				<td>PDF de CV et d'offres d'emploi</td>
@@ -750,8 +791,8 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 	les créneaux que vous avez réservés comme invité d'autres portfolios (jusqu'à la fin du créneau,
 	sans lien avec votre compte), les compteurs contre les abus et de quotas (empreintes, supprimées à
 	la fin de leur période, 30 jours au plus ; les quotas utilisés sont reportés sur une empreinte de
-	l'identifiant de votre compte Google, comme indiqué ci-dessus), et les journaux jusqu'à leur
-	expiration.
+	l'identifiant de votre compte Google, comme indiqué ci-dessus), et les journaux, dont l'historique
+	des e-mails chez Brevo, jusqu'à leur expiration.
 </p>
 
 <h3 id="rights">Vos droits</h3>
@@ -918,8 +959,9 @@ CalOPPA (Do Not Track, suivi par des tiers), politique de Google sur les donnée
 		adresse e-mail, votre nom et votre photo dans un jeton signé, et ne conservons que l'identifiant et
 		l'adresse e-mail, pour créer votre compte, vous connecter, préremplir votre adresse lorsque vous réservez
 		un rendez-vous (vous pouvez la changer), vous inviter aux rendez-vous réservés avec vous si vous en
-		proposez et, si vous envoyez une proposition, montrer votre adresse au propriétaire du portfolio à
-		qui vous l'envoyez, pour qu'il puisse vous répondre.
+		proposez, vous prévenir par e-mail des propositions que reçoit votre portfolio (par l'intermédiaire
+		de Brevo, jusqu'à ce que vous désactiviez ces e-mails) et, si vous envoyez une proposition, montrer
+		votre adresse au propriétaire du portfolio à qui vous l'envoyez, pour qu'il puisse vous répondre.
 	</li>
 	<li>
 		<strong>Google Agenda</strong>, uniquement pour les propriétaires de portfolio qui le connectent

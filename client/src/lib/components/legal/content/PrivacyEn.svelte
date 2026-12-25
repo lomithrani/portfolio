@@ -36,6 +36,7 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	import PublisherDetails from '../PublisherDetails.svelte';
 	import {
 		CLOUDFLARE_LOG_RETENTION,
+		EMAIL_LOG_RETENTION,
 		LOG_RETENTION,
 		SITE_NAME,
 		legalLastUpdated,
@@ -55,6 +56,7 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	const lang = 'en';
 	const logRetention = LOG_RETENTION.en;
 	const cloudflareLogRetention = CLOUDFLARE_LOG_RETENTION.en;
+	const emailLogRetention = EMAIL_LOG_RETENTION.en;
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the links left are external sites, mailto: and in-page anchors (facts.ts); the site's pages go through resolve() (LegalDocLink) -->
@@ -74,6 +76,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 			If you send a proposal from a page for recruiters, we store your name, your message and the
 			job description sent with it, for {ROLE_PROPOSAL_LIMITS.retentionMonths} months at most. The owner
 			of that page reads them, with the email address of your account.
+		</li>
+		<li>
+			If you have a portfolio, and where this site enables it, we email you when a recruiter sends
+			you a proposal, through Brevo (France). You can turn these emails off.
 		</li>
 		<li>
 			If you import a résumé, the PDF is sent to Anthropic (USA) to draft your experiences. We do
@@ -121,8 +127,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	and picture of your Google account are not kept. We also store the space you use (candidate or
 	recruiter), the settings of your recruiter space if you open one (its plan and how many job
 	description imports you used), and a record of each time you accepted the terms of use: the
-	version, the date, the key of the age confirmation you ticked and where you ticked it. We do not
-	ask for or store your date of birth.
+	version, the date, the key of the age confirmation you ticked and where you ticked it. We also
+	keep the language you last signed in with, or last chose about emails in, to write to you in it,
+	and whether you turned off the emails about new proposals. We do not ask for or store your date of
+	birth.
 </p>
 
 <h4 id="data-portfolio">Your portfolio (public)</h4>
@@ -252,10 +260,18 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	another job description in their journey afterwards. They see it with the
 	<strong>email address of your account</strong>, the one Google verified: you do not enter it, it
 	is shown to you before you send, and it is read from your account when the owner opens their list,
-	not copied into the proposal. The site sends no email about a proposal: an owner who answers
-	writes to you from their own mailbox, outside this site. A proposal sent again to the same owner
-	about the same job description replaces the one before. See
+	not copied into the proposal. An owner who answers writes to you from their own mailbox, outside
+	this site. A proposal sent again to the same owner about the same job description replaces the one
+	before. See
 	<a class="link-text" href="#retention">how long we keep it</a>.
+</p>
+<p>
+	Where this site enables it, <strong>an email tells the portfolio owner</strong> that a proposal arrived.
+	It is sent to the address of their account, through our processor Brevo, in plain text and without images.
+	It gives the title and company of the job description and its score, when there is one, and the address
+	of the page where the owner reads the proposal. It never says who sent it: neither the name, the email
+	address nor the message of the sender is in it or sent to Brevo. The owner can turn these emails off
+	on the page that lists the proposals they received.
 </p>
 
 <h4 id="data-perfect-job">Your perfect job (private)</h4>
@@ -392,6 +408,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 				<td>Contract, or steps taken at your request before one, art. 6(1)(b)</td>
 			</tr>
 			<tr>
+				<td>Email portfolio owners about the proposals they receive, until they turn it off</td>
+				<td>Contract, art. 6(1)(b)</td>
+			</tr>
+			<tr>
 				<td>Connect a portfolio owner's Google Calendar</td>
 				<td>Contract, art. 6(1)(b)</td>
 			</tr>
@@ -499,6 +519,14 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 					rel="noopener noreferrer">commercial terms</a
 				>, Anthropic does not train its models on content sent through its API;
 			</li>
+			<li>
+				Brevo (France), where this site enables it: sending portfolio owners the email about a new
+				proposal. It receives the owner's email address and that email (<a
+					class="link-text"
+					href={LINKS.brevoPrivacy}
+					rel="noopener noreferrer">privacy policy</a
+				>);
+			</li>
 			<li>our monitoring provider: request traces and server logs, when monitoring is enabled.</li>
 		</ul>
 	</li>
@@ -548,7 +576,8 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 <h3 id="transfers">Transfers outside the European Union</h3>
 <p>
 	Our host, Cloudflare, Anthropic, Google, GitHub and our monitoring provider may process data in
-	the <strong>United States</strong>; the database is hosted there. These transfers rely on the
+	the <strong>United States</strong>; the database is hosted there. Brevo is in France, and some of
+	its own processors may also process data outside the European Union. These transfers rely on the
 	<a class="link-text" href={LINKS.dpf} rel="noopener noreferrer">EU-US Data Privacy Framework</a>
 	(adequacy decision of the European Commission of 10 July 2023) for recipients certified under it, and
 	otherwise on the
@@ -568,7 +597,10 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 		</thead>
 		<tbody>
 			<tr>
-				<td>Account (Google identifier, email, spaces, acceptances of the terms)</td>
+				<td>
+					Account (Google identifier, email, language, spaces, acceptances of the terms, choice
+					about emails)
+				</td>
 				<td>Until you delete your account</td>
 			</tr>
 			<tr>
@@ -614,6 +646,13 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 					until the portfolio owner removes them, or either of you deletes their account. When the recruiter
 					deletes the job description, its version and score are deleted too; the name and message stay
 				</td>
+			</tr>
+			<tr>
+				<td>
+					Brevo's record of the emails about new proposals (your address, their subject, whether
+					they arrived)
+				</td>
+				<td>{emailLogRetention}</td>
 			</tr>
 			<tr>
 				<td>Résumé and job description PDFs</td>
@@ -697,7 +736,7 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 	reserved as a guest of other portfolios (until the slot ends, no longer tied to your account), the
 	abuse and quota counters (keyed hashes, deleted at the end of their window, at most 30 days; the
 	quotas you used are carried over to a hash of your Google account identifier, as described above),
-	and logs until they expire.
+	and logs, Brevo's record of the emails included, until they expire.
 </p>
 
 <h3 id="rights">Your rights</h3>
@@ -841,8 +880,9 @@ checked against the code (what is stored, sent, logged and for how long); keep i
 		<strong>Sign in with Google</strong>: we receive your Google account identifier, email address,
 		name and picture in a signed token, and keep only the identifier and the email address, to
 		create your account, sign you in, fill in your address when you book a meeting (you can change
-		it), invite you to the meetings booked with you if you offer them and, if you send a proposal,
-		show your address to the owner of the portfolio you send it to, so that they can answer you.
+		it), invite you to the meetings booked with you if you offer them, email you about the proposals
+		your portfolio receives (through Brevo, until you turn it off) and, if you send a proposal, show
+		your address to the owner of the portfolio you send it to, so that they can answer you.
 	</li>
 	<li>
 		<strong>Google Calendar</strong>, only for portfolio owners who connect it: the site asks for

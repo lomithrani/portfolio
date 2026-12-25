@@ -1,7 +1,6 @@
 // Texts built by `proposals.ts`: what a job's line and the subject of a reply say on the "Proposals
-// received" page, and the account menu's badge of the proposals not seen yet. No email is ever sent
-// about a proposal: the badge and that page are all there is. A proposal is « une proposition » in
-// French (feminine), a job description « une offre d'emploi » (feminine too)
+// received" page, and the account menu's badge of the proposals not seen yet. A proposal is « une
+// proposition » in French (feminine), a job description « une offre d'emploi » (feminine too)
 import { defineMessages, plural } from 'portfolio-common';
 
 export const m = defineMessages({

@@ -126,8 +126,15 @@ describe('POST /login with the age and terms confirmation', () => {
     });
     expect(acceptance.acceptedAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect(acceptance.acceptedAt.getTime()).toBeLessThanOrEqual(Date.now());
-    // Data minimisation: nothing else about the person is stored with it
-    expect(Object.keys((await stored(userId))!).sort()).toEqual(['__v', '_id', 'email', 'googleId', 'legalAcceptances']);
+    // Data minimisation: nothing else about the person is stored with it, but the language to write to them in
+    expect(Object.keys((await stored(userId))!).sort()).toEqual([
+      '__v',
+      '_id',
+      'email',
+      'googleId',
+      'legalAcceptances',
+      'locale'
+    ]);
   });
 
   it('takes the space chosen on the same request too', async () => {

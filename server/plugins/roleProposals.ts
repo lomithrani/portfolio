@@ -1,6 +1,13 @@
 import Elysia from 'elysia';
 import { userLogged } from './userLogged';
-import { objectIdParams, roleProposalRemovalRequest, roleProposalsSeenRequest } from '../models/elysia';
+import {
+  objectIdParams,
+  proposalEmailsRequest,
+  roleProposalRemovalRequest,
+  roleProposalsSeenRequest
+} from '../models/elysia';
+import { setProposalEmails } from '../services/proposalEmails';
+import type { ProposalEmailsDto } from '../services/proposalEmails';
 import {
   markRoleProposalsSeen,
   removeRoleProposal,
@@ -33,6 +40,14 @@ export const roleProposals = new Elysia()
     {
       body: roleProposalsSeenRequest,
       detail: { summary: 'Mark the proposals sent to you up to `until` as seen' }
+    }
+  )
+  .put(
+    '/proposals/emails',
+    async ({ userId, body: { on } }): Promise<{ emails: ProposalEmailsDto }> => ({ emails: await setProposalEmails(userId, on) }),
+    {
+      body: proposalEmailsRequest,
+      detail: { summary: 'Turn the emails that tell you of a new proposal on or off' }
     }
   )
   .delete(

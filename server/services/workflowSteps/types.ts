@@ -65,9 +65,10 @@ export interface ServerStep<Config extends object = object, Data = unknown, View
   /**
    * What the visitor submits on the step (POST .../steps/:stepId): checks
    * `input`, returns the data to store (replacing the previous one). Steps
-   * without it cannot be submitted (409)
+   * without it cannot be submitted (409). `webOrigin`: the web app the request came from, when it is
+   * an allowed CORS origin
    */
-  submit?(ctx: StepContext<Config, Data> & { input: unknown }): Promise<Data>;
+  submit?(ctx: StepContext<Config, Data> & { input: unknown; webOrigin?: string }): Promise<Data>;
   /**
    * Lines for the meeting invitation about what the visitor did on this step
    * (only asked for steps that succeeded and come before the meeting).

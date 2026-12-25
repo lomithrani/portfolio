@@ -59,6 +59,7 @@ import { listBookedMeetings } from '../services/bookedMeetings'
 import { clientAddress } from '../services/clientAddress'
 import { logger } from '../services/logger'
 import { sessionUserId } from '../services/session'
+import { webOrigin } from '../services/webOrigin'
 import { bookingFields } from '../services/workflowSteps/meeting'
 import { journeySteps, openStepOfType, recordStepData } from '../services/workflows'
 import {
@@ -271,12 +272,6 @@ const openMeetingStep = async (schedule: ScheduleDocument, request: Request) => 
   const visitorId = await sessionUserId(request)
   const step = await openStepOfType(schedule.user, visitorId, MEETING_STEP, scheduleNotFound)
   return { visitorId, step }
-}
-
-/** The web app the booking came from, when it is an allowed CORS origin: the only one the invitation links */
-const webOrigin = (request: Request) => {
-  const origin = request.headers.get('origin')
-  return origin && env.ALLOWED_DOMAINS.includes(origin) ? origin : undefined
 }
 
 // The YYYY-MM-DD pattern lets 2026-02-30 through

@@ -2275,6 +2275,7 @@ describe('no Google token in any API response', () => {
     expect((await call('GET', '/proposals/unseen', auth)).json()).toEqual({ unseen: 1 });
     const [proposal] = (await call('GET', '/proposals', auth)).json().proposals;
     expect((await call('PUT', '/proposals/seen', { ...auth, body: { until: proposal.sentAt } })).json()).toEqual({ unseen: 0 });
+    expect((await call('PUT', '/proposals/emails', { ...auth, body: { on: true } })).status).toBe(200);
     expect((await call('DELETE', `/proposals/${proposal._id}`, { ...auth, body: { until: proposal.sentAt } })).status).toBe(200);
     // Booked signed in: in the visitor's own list, checked with the owner's calendar
     rateLimitKeys.add(rateLimitKey('booked-meetings', other.userId));

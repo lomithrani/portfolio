@@ -2031,7 +2031,7 @@ test.describe('the hiring journey', () => {
 		await expect(jobStep).toContainText(`${title} · E2E Corp: not sent yet.`);
 		// The toast is over the page on a phone: gone before the form is used
 		await expect(toasts(page).getByText('Job picked')).toHaveCount(0, { timeout: 10_000 });
-		expect(await (await ownerApi.get(`${API_URL}/proposals`)).json()).toEqual({
+		expect(await (await ownerApi.get(`${API_URL}/proposals`)).json()).toMatchObject({
 			proposals: [],
 			more: false
 		});
@@ -2052,7 +2052,7 @@ test.describe('the hiring journey', () => {
 		await last.getByLabel('Your message (optional)').fill('Free on Monday?');
 		await last.getByRole('button', { name: 'Send my proposal' }).click();
 		await expect(last.getByRole('heading', { name: 'Proposal sent' })).toBeFocused();
-		await expect(last).toContainText('Portfolio sends no email about it');
+		await expect(last).toContainText('let them know it is there');
 		await expect(jobStep).not.toContainText('not sent yet');
 		await expect(last).toContainText(/You sent your proposal on \d{1,2}\s\w+\s\d{4}\./);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

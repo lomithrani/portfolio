@@ -5,6 +5,8 @@ import { JobPosting, RoleProposal, User } from '../models/database';
 import type { RoleProposal as StoredProposal } from '../models/database/roleProposal';
 import { ConflictError, ResourceNotFoundError, TooManyRequestsError } from '../errors';
 import { storedJobSnapshot } from './jobPostings';
+import { kickProposalEmails, newProposalNotice, proposalEmailsOf } from './proposalEmails';
+import type { ProposalEmailsDto } from './proposalEmails';
 import { rateLimitKey, takeRateLimit } from './rateLimit';
 import type { RateLimit } from './rateLimit';
 import { JOURNEY_CHANGED } from './workflowSteps/types';
@@ -14,9 +16,10 @@ import { m } from './roleProposals.messages';
 // (models/database/roleProposal.ts). Sent from the meeting step of the hiring
 // journey (services/workflowSteps/meeting.ts, once the steps before it
 // succeeded), read and removed by the owner (plugins/roleProposals.ts).
-// Nothing here logs what a proposal holds, and no email is sent: the owner
-// finds them on their "Proposals received" page, and the account menu counts
-// the ones they have not seen.
+// Nothing here logs what a proposal holds. The owner finds them on their
+// "Proposals received" page, and the account menu counts the ones they have
+// not seen; an email tells them there is a new one, on a site that sends it
+// (services/proposalEmails.ts).
 
 type Id = Types.ObjectId | string;
 
@@ -44,12 +47,14 @@ export interface ProposedJob {
  * is then new to the owner again), and returns when. The same content sent again (a second press, a
  * retry after a lost answer) changes and counts nothing, unless a newer version of the job was shared
  * since (updateProposedVersion): sent again, the owner is told of it. 429 over ROLE_PROPOSALS_PER_DAY;
- * 409 JOURNEY_CHANGED for a posting deleted meanwhile. `proposal` is what parseRoleProposal returned
+ * 409 JOURNEY_CHANGED for a posting deleted meanwhile. `proposal` is what parseRoleProposal returned.
+ * The owner is emailed about it a little later, unless they were about the one before and have not
+ * looked at their list since (services/proposalEmails.ts). `webOrigin`: the web app it was sent from, which that email links to
  */
 export async function sendRoleProposal(
   { ownerId, visitorId }: { ownerId: Id; visitorId: string },
   proposal: RoleProposalInput,
-  { job, score }: { job?: ProposedJob; score?: number } = {}
+  { job, score, webOrigin }: { job?: ProposedJob; score?: number; webOrigin?: string } = {}
 ): Promise<Date> {
   const { name, message } = proposal;
   const about = { owner: ownerId, visitor: visitorId, job: job?._id ?? null };
@@ -67,6 +72,7 @@ export async function sendRoleProposal(
     throw new TooManyRequestsError(() => m.tooMany(ROLE_PROPOSALS_PER_DAY.limit), retryAfterSeconds);
   }
   const sentAt = new Date();
+  const notice = newProposalNotice(sentAt, webOrigin);
   // What the one before had and this one has not (a message, a score) goes with it.
   // Unique (owner, visitor, job): MongoDB retries the upsert itself when two first sends race
   const kept = {
@@ -75,7 +81,8 @@ export async function sendRoleProposal(
     name,
     ...(message ? { message } : {}),
     sentAt,
-    expiresAt: roleProposalExpiry(sentAt)
+    expiresAt: roleProposalExpiry(sentAt),
+    ...(notice ? { notice } : {})
   };
   const dropped = [...VERSION_FIELDS, 'message', 'seenAt'].filter((field) => !(field in kept));
   await RoleProposal.updateOne(
@@ -97,6 +104,7 @@ export async function sendRoleProposal(
     else await RoleProposal.deleteOne(about);
     throw new ConflictError(JOURNEY_CHANGED);
   }
+  if (notice) kickProposalEmails();
   return sentAt;
 }
 
@@ -150,6 +158,8 @@ export interface RoleProposalsDto {
   proposals: RoleProposalDto[];
   /** There are older ones, not listed */
   more: boolean;
+  /** The emails that tell the owner of a new one */
+  emails: ProposalEmailsDto;
 }
 
 const plainText = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
@@ -178,7 +188,8 @@ export async function roleProposalsReceived(ownerId: Id): Promise<RoleProposalsD
     .lean<StoredProposal[]>();
   const listed = stored.slice(0, ROLE_PROPOSAL_LIMITS.listed);
   const jobIds = listed.flatMap(({ job }) => (job ? [job] : []));
-  const [senders, postings] = await Promise.all([
+  const [emailed, senders, postings] = await Promise.all([
+    proposalEmailsOf(String(ownerId)),
     User.find({ _id: { $in: listed.map(({ visitor }) => visitor) } }, { email: 1 }).lean(),
     JobPosting.find({ _id: { $in: jobIds } }, { status: 1 }).lean()
   ]);
@@ -202,7 +213,7 @@ export async function roleProposalsReceived(ownerId: Id): Promise<RoleProposalsD
       }
     ];
   });
-  return { proposals, more: stored.length > listed.length };
+  return { proposals, more: stored.length > listed.length, emails: emailed };
 }
 
 /** How many of them the owner's list has not shown yet */
@@ -212,13 +223,15 @@ export const unseenRoleProposals = (ownerId: Id): Promise<number> =>
 /**
  * The owner's list showed what was sent up to `until` (the latest one it listed): one sent again
  * since it was read is still new. The older ones it did not list (over ROLE_PROPOSAL_LIMITS.listed)
- * are seen too: the page says there are some, and a badge that counted them could not be cleared
+ * are seen too: the page says there are some, and a badge that counted them could not be cleared.
+ * What they were emailed about before is over: a proposal changed after this look is worth an email
  */
 export async function markRoleProposalsSeen(ownerId: Id, until: Date): Promise<void> {
   await RoleProposal.updateMany(
     { owner: ownerId, seenAt: null, sentAt: { $lte: until } },
     { $set: { seenAt: new Date() } }
   );
+  await RoleProposal.updateMany({ owner: ownerId, toldAt: { $exists: true } }, { $unset: { toldAt: '' } });
 }
 
 /**

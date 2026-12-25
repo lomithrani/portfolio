@@ -177,7 +177,8 @@ export const meetingStep: ServerStep<Record<string, never>, MeetingStepData, Mee
     const score = job && scoreBefore(ctx);
     const sentAt = await sendRoleProposal(ctx, parsed.proposal, {
       ...(job ? { job } : {}),
-      ...(score === undefined ? {} : { score })
+      ...(score === undefined ? {} : { score }),
+      webOrigin: ctx.webOrigin
     });
     const bookedAt = storedDate(ctx.data?.bookedAt);
     return {

@@ -14,6 +14,7 @@ import { describeCommute } from './services/commute';
 import { describeStepSuggestions } from './services/stepSuggestions';
 import { describeFeedback } from './services/feedback';
 import { describeSkillClassification, startSkillClassification } from './services/skillClassificationJob';
+import { describeProposalEmails, startProposalEmails } from './services/proposalEmails';
 import { registerSiteMetrics } from './services/siteMetrics';
 
 export { app };
@@ -56,6 +57,7 @@ logger.info(`Running at ${formatListenUrl(host, app.server!.port ?? env.PORT, !!
   stepSuggestions: describeStepSuggestions(env),
   feedback: describeFeedback(env),
   skillClassification: describeSkillClassification(env),
+  proposalEmails: describeProposalEmails(env),
   travelTimes: describeCommute(),
   // Path 2 (CLAUDE.md, Matching): off, its routes answer 404. How many reviewers, never who
   matching: env.matchingEnabled
@@ -73,6 +75,9 @@ const stopMemoryDiagnostics = startMemoryDiagnostics(env.MEMORY_LOG_INTERVAL_MS)
 // SKILL_CLASSIFICATION_INTERVAL_MS and shortly after a save (off without ANTHROPIC_API_KEY)
 const stopSkillClassification = startSkillClassification(env.SKILL_CLASSIFICATION_INTERVAL_MS);
 
+// The emails that tell portfolio owners of new proposals (off without BREVO_API_KEY)
+const stopProposalEmails = startProposalEmails();
+
 // See services/shutdown.ts. A second signal of the same kind exits immediately.
 const shutdown = createShutdown({
   steps: [
@@ -80,6 +85,8 @@ const shutdown = createShutdown({
     // Before MongoDB closes: no sweep starts, and one under way gets a moment to save what it has
     { name: 'skill classification', run: stopSkillClassification },
     { name: 'HTTP server', run: () => app.stop() },
+    // After the last request, before MongoDB closes: what is not sent is by the next process
+    { name: 'proposal emails', run: stopProposalEmails },
     { name: 'MongoDB', run: () => mongoose.disconnect() },
     // A hung OTLP endpoint must not eat the whole shutdown window
     { name: 'telemetry', run: shutdownTelemetry, timeoutMs: 3_000 }

@@ -41,6 +41,24 @@ export const roleProposalSchema = new Schema({
   sentAt: { type: Date, required: true },
   /** When the owner's list showed it; unset until then, and again once it is sent again */
   seenAt: { type: Date },
+  /** When its owner was emailed about it; unset once they looked at their list since */
+  toldAt: { type: Date },
+  /**
+   * The email about it still to be sent to its owner (services/proposalEmails.ts); unset once it was,
+   * or has no reason to be. `dueAt`: when it is next tried; `attempts`: the tries so far; `counted`: it
+   * is in the owner's emails of the day; `key`: what makes Brevo send it once; `origin`: the web app the
+   * proposal was sent from, which the email links to
+   */
+  notice: {
+    type: new Schema({
+      dueAt: { type: Date, required: true },
+      attempts: { type: Number, required: true },
+      counted: { type: Boolean },
+      key: { type: String, required: true },
+      origin: { type: String }
+    }, { _id: false }),
+    default: undefined
+  },
   expiresAt: { type: Date, required: true }
 }, { versionKey: false, minimize: false });
 
@@ -50,6 +68,8 @@ roleProposalSchema.index({ owner: 1, sentAt: -1 });
 roleProposalSchema.index({ visitor: 1 });
 roleProposalSchema.index({ job: 1 });
 roleProposalSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// The few whose owner is still to be emailed
+roleProposalSchema.index({ 'notice.dueAt': 1 }, { partialFilterExpression: { 'notice.dueAt': { $exists: true } } });
 
 export type RoleProposal = InferSchemaType<typeof roleProposalSchema> & { _id: Types.ObjectId };
 export const RoleProposal = model('RoleProposal', roleProposalSchema);

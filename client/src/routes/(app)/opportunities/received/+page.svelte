@@ -7,6 +7,7 @@
 	import { common } from '#lib/i18n/common.messages.ts';
 	import PageNotice from '#components/job-editor/PageNotice.svelte';
 	import SignInButton from '#components/hire/SignInButton.svelte';
+	import ProposalEmails from '#components/proposals/ProposalEmails.svelte';
 	import ReceivedProposal from '#components/proposals/ReceivedProposal.svelte';
 	import ConfirmDialog from '#components/recruiter/ConfirmDialog.svelte';
 	import { authenticationStore, sessionCheckedStore } from '#services/stores/index.ts';
@@ -16,6 +17,7 @@
 		markProposalsSeen,
 		removeProposal,
 		seenUntil,
+		type ProposalEmails as Emails,
 		type ReceivedProposal as Proposal
 	} from '#services/proposals.ts';
 	import { networkError } from '#services/recruiter.ts';
@@ -28,7 +30,8 @@
 	// until the list is read again; removing one is asked first. Nothing of matching (Path 2): the
 	// page is there whatever MATCHING says. Private: rendered in the browser only
 	// (opportunities/+layout.ts), not listed by search engines (#lib/robots.ts), recorded in the
-	// candidate space (spaceToRecord). No email is ever sent about a proposal, and none is promised.
+	// candidate space (spaceToRecord). On a site that emails owners about new proposals, a switch
+	// turns theirs off (ProposalEmails.svelte); on one that does not, the page says so.
 
 	// The signed-in account, once the session has been checked with the API
 	let user = $derived(
@@ -45,6 +48,10 @@
 		| { kind: 'error'; message: string };
 
 	let shown = $state.raw<ListState>({ kind: 'loading' });
+	// The emails about new ones: known once a list was read
+	let emails = $state.raw<Emails | null>(null);
+	// The owner's choices sent and saved: a read that started before one does not know it
+	let choices = 0;
 	// The latest read: an answer of an older one (or of another account's) is dropped
 	let reads = 0;
 	const emptyHeading = 'proposals-empty';
@@ -61,11 +68,13 @@
 	 */
 	async function read(focusAfter = false): Promise<boolean> {
 		const id = ++reads;
+		const choicesBefore = choices;
 		if (shown.kind !== 'ready') shown = { kind: 'loading' };
 		const result = await loadProposals();
 		if (id !== reads) return false;
 		if (result.ok) {
 			shown = { kind: 'ready', list: result.proposals, more: result.more };
+			if (choices === choicesBefore) emails = result.emails;
 			// Only what is listed: one sent since stays new
 			const until = seenUntil(result.proposals);
 			if (until) void markProposalsSeen(until);
@@ -104,6 +113,7 @@
 		untrack(() => {
 			reads++;
 			shown = { kind: 'loading' };
+			emails = null;
 			removing = null;
 			if (ownerId) void read();
 		});
@@ -208,8 +218,23 @@
 			{#if user}
 				<div class="space-y-1 text-sm text-surface-700-300">
 					<p>{m.intro}</p>
-					<p>{m.kept(ROLE_PROPOSAL_LIMITS.retentionMonths)}</p>
+					<p>
+						{m.kept(ROLE_PROPOSAL_LIMITS.retentionMonths)}
+						{#if emails && !emails.available}{m.noEmail}{/if}
+					</p>
 				</div>
+				{#if emails?.available && user.email}
+					<ProposalEmails
+						on={emails.on}
+						address={user.email}
+						onSaving={() => choices++}
+						onSaved={(saved) => {
+							choices++;
+							emails = saved;
+						}}
+						onSignedOut={sessionExpired}
+					/>
+				{/if}
 			{/if}
 			{#if shown.kind === 'ready' && shown.list.length > 0}
 				<ul class="space-y-4" data-proposals>

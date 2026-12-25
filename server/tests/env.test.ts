@@ -234,6 +234,33 @@ describe('parseEnv', () => {
   });
 
   describe('step suggestions', () => {
+    it('needs the Brevo key with the address the emails are from, and repeats neither', () => {
+      expect(parseEnv(base)).toMatchObject({ BREVO_API_KEY: undefined, EMAIL_FROM: undefined, EMAIL_DAILY_LIMIT: 250 });
+      const emails = { ...base, BREVO_API_KEY: ' xkeysib-0a1b-C2 ', EMAIL_FROM: ' hello@example.com ', EMAIL_DAILY_LIMIT: '40' };
+      expect(parseEnv(emails)).toMatchObject({
+        BREVO_API_KEY: 'xkeysib-0a1b-C2',
+        EMAIL_FROM: 'hello@example.com',
+        EMAIL_DAILY_LIMIT: 40
+      });
+      expect(problemsOf({ ...emails, EMAIL_FROM: ' ' })).toEqual([
+        'BREVO_API_KEY needs EMAIL_FROM: the address the emails are sent from'
+      ]);
+      expect(parseEnv({ ...emails, BREVO_API_KEY: '' }).warnings).toContain(
+        'EMAIL_FROM is set without BREVO_API_KEY: no email is sent'
+      );
+      for (const pasted of ['"xkeysib-0a1b"', 'xkeysib 0a1b', "'xkeysib-0a1b'"]) {
+        expect(problemsOf({ ...emails, BREVO_API_KEY: pasted })).toEqual([
+          'BREVO_API_KEY must be the bare API key from Brevo (no quotes or spaces)'
+        ]);
+      }
+      for (const address of ['example.com', 'Portfolio <hello@example.com>', '"hello@example.com"', 'a@b.fr c@d.fr']) {
+        expect(problemsOf({ ...emails, EMAIL_FROM: address })).toEqual([
+          'EMAIL_FROM must be an email address alone, e.g. notifications@example.com'
+        ]);
+      }
+      expect(problemsOf({ ...emails, EMAIL_DAILY_LIMIT: '-1' })).toHaveLength(1);
+    });
+
     it('reads GITHUB_ISSUES_TOKEN trimmed, an empty one as unset, and the repository', () => {
       expect(parseEnv({ ...base, GITHUB_ISSUES_TOKEN: '  ' }).GITHUB_ISSUES_TOKEN).toBeUndefined();
       const parsed = parseEnv({ ...base, GITHUB_ISSUES_TOKEN: ' github_pat_11ABC_def ', GITHUB_ISSUES_REPO: ' octo-org/some.repo_1 ' });

@@ -157,7 +157,8 @@ export const m = defineMessages({
 			 * (client/src/lib/components/hire/MeetingBooking.svelte, POST /appointments/book), or a
 			 * proposal, sent whether a calendar is open or not (`submit` of
 			 * server/services/workflowSteps/meeting.ts) and read on "Proposals received"
-			 * (GET /proposals). No email is sent about one: say nothing that promises it
+			 * (GET /proposals). Whether an email tells them of one depends on the site and on them
+			 * (server/services/proposalEmails.ts): say nothing that promises it
 			 */
 			meeting: {
 				title: {

@@ -8,10 +8,11 @@ import { m } from './proposals.messages';
 
 // The proposals recruiters sent a portfolio's owner from its page for recruiters without booking a
 // time (server/services/roleProposals.ts): the list of the "Proposals received" page
-// (/opportunities/received), and how many of them its owner has not seen, for the account menu's
-// badge. In-app only: no email is ever sent about one. Nothing of matching (Path 2): these routes
-// answer whatever MATCHING says, and this store is apart from notifications.ts', whose route is a
-// 404 while matching is off. The routes go through portfolioTextApi: a name, a message or a title
+// (/opportunities/received), how many of them its owner has not seen, for the account menu's
+// badge, and whether the API emails them about new ones (server/services/proposalEmails.ts: not on
+// every site, and theirs to turn off). Nothing of matching (Path 2): these routes answer whatever
+// MATCHING says, and this store is apart from notifications.ts', whose route is a 404 while matching
+// is off. The routes go through portfolioTextApi: a name, a message or a title
 // that looks like a date comes back as written. Nothing is stored in the browser.
 
 const withCredentials = { fetch: { credentials: 'include' } } as const;
@@ -52,11 +53,20 @@ export interface ReceivedProposal {
 	seen: boolean;
 }
 
+/** The emails that tell the owner of a new proposal */
+export interface ProposalEmails {
+	/** This site sends them */
+	available: boolean;
+	/** The owner wants them (until they turn them off) */
+	on: boolean;
+}
+
 export interface ReceivedProposals {
 	/** The latest first */
 	proposals: ReceivedProposal[];
 	/** There are older ones, not listed */
 	more: boolean;
+	emails: ProposalEmails;
 }
 
 const fields = (value: unknown): Record<string, unknown> =>
@@ -113,16 +123,23 @@ const readProposal = (value: unknown): ReceivedProposal | undefined => {
 	};
 };
 
+/** What the API says of the emails; none are sent when it says nothing readable (an older API) */
+export const readProposalEmails = (value: unknown): ProposalEmails => {
+	const { available, on } = fields(value);
+	return { available: available === true && typeof on === 'boolean', on: on !== false };
+};
+
 /**
  * The answer of GET /proposals; undefined for one that is not what the API promises. One proposal
  * that does not read makes the whole answer one to try again: left out without a word, it would be
  * marked seen with the others, and its sender never answered
  */
 export const readProposals = (value: unknown): ReceivedProposals | undefined => {
-	const { proposals, more } = fields(value);
+	const { proposals, more, emails } = fields(value);
 	if (!Array.isArray(proposals)) return undefined;
 	const read = proposals.flatMap((entry) => readProposal(entry) ?? []);
-	return read.length === proposals.length ? { proposals: read, more: more === true } : undefined;
+	if (read.length !== proposals.length) return undefined;
+	return { proposals: read, more: more === true, emails: readProposalEmails(emails) };
 };
 
 /** The count of GET /proposals/unseen and PUT /proposals/seen; undefined for what is not one */
@@ -175,6 +192,22 @@ export const removeProposal = async ({
 		if (status === 404) return { ok: false, failure: 'gone' };
 		if (status === 409) return { ok: false, failure: 'sent-again' };
 		return { ok: false, failure: failureOf(error) };
+	} catch {
+		return { ok: false, failure: 'network' };
+	}
+};
+
+export type ProposalEmailsChange =
+	{ ok: true; emails: ProposalEmails } | { ok: false; failure: ProposalFailure };
+
+/** PUT /proposals/emails: the owner turns the emails about new proposals on or off */
+export const setProposalEmails = async (on: boolean): Promise<ProposalEmailsChange> => {
+	try {
+		const { data, error } = await portfolioTextApi.proposals.emails.put({ on }, withCredentials);
+		if (error) return { ok: false, failure: failureOf(error) };
+		const emails = readProposalEmails(fields(data).emails);
+		// Not what was asked: not saved
+		return emails.on === on ? { ok: true, emails } : { ok: false, failure: 'error' };
 	} catch {
 		return { ok: false, failure: 'network' };
 	}

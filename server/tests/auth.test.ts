@@ -28,6 +28,8 @@ beforeEach(() => {
   useTestGoogleKeys();
   // The user DTO names the domain the user owns (none here)
   spyOn(Domain, 'findOne').mockResolvedValue(null as never);
+  // No database here: a sign-in records the language to write to the account in (consent.test.ts)
+  spyOn(User, 'updateOne').mockResolvedValue({} as never);
 });
 
 afterEach(() => {
