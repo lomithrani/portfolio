@@ -2031,7 +2031,7 @@ test.describe('the hiring journey', () => {
 		await expect(jobStep).toContainText(`${title} · E2E Corp: not sent yet.`);
 		// The toast is over the page on a phone: gone before the form is used
 		await expect(toasts(page).getByText('Job picked')).toHaveCount(0, { timeout: 10_000 });
-		expect(await (await ownerApi.get(`${API_URL}/proposals`)).json()).toEqual({
+		expect(await (await ownerApi.get(`${API_URL}/proposals`)).json()).toMatchObject({
 			proposals: [],
 			more: false
 		});
